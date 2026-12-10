@@ -124,9 +124,9 @@ window.Artwork = {
                         <label class="field">Tags <span class="muted">(comma-separated, used as the default for every platform)</span>
                             <textarea id="art-tags" rows="2" placeholder="tag one, tag two, tag three"></textarea>
                         </label>
+                        ${this._aiRulesButton('#art-platforms')}
                         <button type="button" class="btn btn-sm" id="art-tag-browse">🏷️ Browse tag library</button>
                         <button type="button" class="btn btn-sm" data-tag-group="art-tags">➕ Tag group</button>
-                        ${this._aiRulesButton('#art-platforms')}
                     </div>
                     <div class="card">
                         <h3>Publish to</h3>
@@ -194,16 +194,17 @@ window.Artwork = {
      * read before tagging). It highlights with the found tags while the post has any; the grouped
      * list opens in a popup instead of taking room in the publish card. */
     _aiRulesButton(scope) {
-        return `<button type="button" class="btn btn-sm btn-browse btn-ai-rules" data-ai-rules="${scope}"
-            title="Which sites accept AI-generated work">🤖 AI site rules<span class="ai-rules-hit"></span></button>`;
+        // A reference, not a tool: styled as a quiet link so it doesn't compete with the tag buttons.
+        return `<button type="button" class="btn-ai-rules" data-ai-rules="${scope}"
+            title="Which sites accept AI-generated work">🤖 AI site rules</button>`;
     },
     _aiRulesMark(scope, found) {
         this._aiFound = { ...(this._aiFound || {}), [scope]: found };
         const btn = document.querySelector(`[data-ai-rules="${scope}"]`);
         if (!btn) return;
         btn.classList.toggle('is-ai-hit', found.length > 0);
-        const hit = btn.querySelector('.ai-rules-hit');
-        if (hit) hit.textContent = found.length ? ' · ' + found.join(', ') : '';
+        btn.title = found.length ? 'AI tags on this piece: ' + found.join(', ') + '. See which sites accept AI-generated work.'
+            : 'Which sites accept AI-generated work';
     },
     async _openAiRules(scope) {
         const info = scope === '#mp-detail-platforms'

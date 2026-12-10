@@ -1131,9 +1131,9 @@ window.Masterpieces = {
         return `
             <section class="card" aria-labelledby="mp-sec-tags">
                 <div class="sec-title"><h2 id="mp-sec-tags">Tags</h2>
-                    <span><button class="btn btn-sm btn-browse" data-mp-tagbrowse type="button" title="Pick from the tag library">🏷️ Browse library</button>
-                    <button class="btn btn-sm btn-browse" data-tag-group="mp-e-tags" type="button">➕ Tag group</button>
-                    ${window.Artwork && Artwork._aiRulesButton ? Artwork._aiRulesButton('#mp-detail-platforms') : ''}</span></div>
+                    <span>${window.Artwork && Artwork._aiRulesButton ? Artwork._aiRulesButton('#mp-detail-platforms') : ''}
+                    <button class="btn btn-sm btn-browse" data-mp-tagbrowse type="button" title="Pick from the tag library">🏷️ Browse library</button>
+                    <button class="btn btn-sm btn-browse" data-tag-group="mp-e-tags" type="button">➕ Tag group</button></span></div>
                 <p class="sec-note">Tag it fully — each site takes what it can. Drag to reorder: a site that caps tags keeps the first ones.</p>
                 <div class="tagblock">
                     <div class="tagbar"><span class="tagcount"><b id="mp-tagcount">${tagList.length}</b> tags · <b id="mp-corecount">–</b> core</span></div>
