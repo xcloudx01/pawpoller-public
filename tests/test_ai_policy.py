@@ -52,3 +52,11 @@ def test_corrected_classifications():
 @pytest.mark.parametrize("tag", ["NovelAI", "niji_journey", "SDXL", "txt2img", "ai-artwork"])
 def test_tool_name_markers(tag):
     assert ai_policy.markers(art({"core": [tag]})) == [tag]
+
+
+def test_registry_without_a_piece_for_the_new_post_form():
+    from routes.artwork_api import artwork_ai_policy
+    info = artwork_ai_policy()
+    assert info["markers"] == []
+    assert info["platforms"]["fa"]["group"] == ai_policy.NO
+    assert "aiart" in info["aliases"]

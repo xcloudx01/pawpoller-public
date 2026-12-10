@@ -143,6 +143,57 @@ window.Artwork = {
         this._wireUpload();
         await this._populateAccountSelectors();
         this._keepTypedAcrossConnect();
+        this._regateFormAi();
+    },
+
+    /* AI policy (ai_policy.py): a "No AI" site is greyed out while any AI-related tag is in the post.
+     * Re-run on every tag edit, so removing the tag lights the site back up. The backend gate still
+     * refuses on its own; this only stops the box being ticked in the first place. */
+    _aiPolicyInfo() {
+        if (!this._aiPolicyP) this._aiPolicyP = API.get('/api/artwork/ai-policy').catch(() => { this._aiPolicyP = null; return null; });
+        return this._aiPolicyP;
+    },
+    _aiMarkersIn(info, tags) {
+        const norm = t => String(t).trim().toLowerCase().replace(/[\s_#-]+/g, '');
+        const aliases = new Set((info && info.aliases) || []);
+        return [...new Set((tags || []).map(t => String(t).trim()).filter(t => t && aliases.has(norm(t))))];
+    },
+    _scopeOverrideTags(scope) {
+        return Array.from(document.querySelectorAll(`${scope} .art-plat-tags`))
+            .flatMap(i => (i.value || '').split(','));
+    },
+    _applyAiGating(scope, info, markers) {
+        if (!info) return;
+        const found = markers || [];
+        document.querySelectorAll(`${scope} .artwork-plat-row[data-platform]`).forEach(row => {
+            const p = (info.platforms || {})[row.dataset.platform];
+            const refuse = !!(found.length && p && p.group === 'No AI');
+            row.classList.toggle('is-ai-refused', refuse);
+            const cb = row.querySelector('.art-plat-check');
+            if (cb) {
+                if (refuse) {
+                    cb.checked = false;
+                    // Own flag, like mediaDisabled: never re-enable a box another rule (already posted) disabled.
+                    if (!cb.disabled || cb.dataset.personaDisabled || cb.dataset.mediaDisabled) cb.dataset.aiDisabled = '1';
+                    cb.disabled = true;
+                } else if (cb.dataset.aiDisabled) {
+                    delete cb.dataset.aiDisabled;
+                    if (!cb.dataset.personaDisabled && !cb.dataset.mediaDisabled) cb.disabled = false;
+                }
+            }
+            let why = row.querySelector('.artwork-plat-why-ai');
+            if (refuse) {
+                if (!why) { why = document.createElement('p'); why.className = 'artwork-plat-why-ai'; row.appendChild(why); }
+                why.textContent = 'No AI site, and this post has AI tags (' + found.join(', ') + ').';
+            } else if (why) why.remove();
+        });
+    },
+    async _regateFormAi() {
+        const info = await this._aiPolicyInfo();
+        const ta = document.getElementById('art-tags');
+        if (!info || !ta) return;
+        const tags = [...this._parseTags(ta.value), ...this._scopeOverrideTags('#art-platforms')];
+        this._applyAiGating('#art-platforms', info, this._aiMarkersIn(info, tags));
     },
 
     /* 057 US2: a "Connect" detour from Other sites keeps what was typed. Convenience only: this tab, text
@@ -470,11 +521,11 @@ window.Artwork = {
             // disabled (no account for the persona, a hidden site, already posted). Only undo our own disable.
             if (!ok) {
                 cb.checked = false;
-                if (!cb.disabled || cb.dataset.personaDisabled) cb.dataset.mediaDisabled = '1';
+                if (!cb.disabled || cb.dataset.personaDisabled || cb.dataset.aiDisabled) cb.dataset.mediaDisabled = '1';
                 cb.disabled = true;
             } else if (cb.dataset.mediaDisabled) {
                 delete cb.dataset.mediaDisabled;
-                if (!cb.dataset.personaDisabled) cb.disabled = false;
+                if (!cb.dataset.personaDisabled && !cb.dataset.aiDisabled) cb.disabled = false;
             }
         }
         row.title = ok ? '' : reason;
@@ -556,7 +607,7 @@ window.Artwork = {
         TagPicker.open({
             title: 'Tag library',
             selected: this._parseTags(box.value),
-            onConfirm: (names) => { box.value = names.join(', '); },
+            onConfirm: (names) => { box.value = names.join(', '); box.dispatchEvent(new Event('input', { bubbles: true })); },
         });
     },
 
@@ -1672,3 +1723,11 @@ window.Artwork = {
         }
     },
 };
+
+/* AI policy grey-out: any tag edit (typed, tag group, tag library, per-site override) re-gates its form. */
+document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (!t || !t.matches) return;
+    if (t.matches('#art-tags, #art-platforms .art-plat-tags')) window.Artwork._regateFormAi();
+    else if (t.matches('#mp-e-tags, #mp-detail-platforms .art-plat-tags') && window.Masterpieces) window.Masterpieces._applyAiGating();
+});

@@ -463,10 +463,14 @@ html[data-mobile="1"] #shelf-view-btn { display: none; }
                   background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text-muted); white-space: nowrap; }
 .mp-lightbox-video { max-width: 92vw; max-height: 88vh; background: #000; border-radius: 10px; }
 /* 4.92.1: the row's parts fade, the reason under it stays readable. */
-.artwork-plat-row.is-media-refused > :not(.artwork-plat-why) { opacity: .45; }
+.artwork-plat-row.is-media-refused > :not(.artwork-plat-why):not(.artwork-plat-why-ai) { opacity: .45; }
 .artwork-plat-why { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-muted); }
 .artwork-plat-hint { margin: .2rem 0 .6rem; }
 .artwork-plat-row.is-media-refused .artwork-plat-toggle { cursor: not-allowed; }
+/* AI policy: a No AI site while the post has AI tags. Own class + reason line, so the media gate never clears it. */
+.artwork-plat-row.is-ai-refused > :not(.artwork-plat-why):not(.artwork-plat-why-ai) { opacity: .45; }
+.artwork-plat-row.is-ai-refused .artwork-plat-toggle { cursor: not-allowed; }
+.artwork-plat-why-ai { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-muted); }
 .qp-plat-chip.is-media-refused { cursor: not-allowed !important; }
 
 /* ── Batch: select several, post each on its own (4.43.0, spec 010) ── */

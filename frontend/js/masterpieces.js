@@ -1581,6 +1581,7 @@ window.Masterpieces = {
                <input type="text" class="tagchip-input" id="mp-tag-add" placeholder="tag, another tag" hidden aria-label="Add tags"></li>`;
         const n = document.getElementById('mp-tagcount'); if (n) n.textContent = String(tags.length);
         const c = document.getElementById('mp-corecount'); if (c) c.textContent = d ? String(d.core_count || 0) : '–';
+        this._applyAiGating();
         // Drag (or Alt+←/→) to reorder: sites that cap tags keep the first ones (C2 phase 3).
         if (window.BoardPolish) BoardPolish.chipSort(host, 'data-mp-chip-x', () => this._tagsFromTextarea(), list => this._setTags(list));
     },
@@ -1726,7 +1727,17 @@ window.Masterpieces = {
             row.appendChild(btn);
         });
         await window.Artwork._populateAccountSelectors();
+        this._applyAiGating();
         this._loadScheduled(name);
+    },
+
+    /* Grey out "No AI" sites while the piece carries an AI tag: saved tags (all sites + renders),
+     * the unsaved tag editor, and the per-site override boxes. */
+    _applyAiGating() {
+        const A = window.Artwork, info = (this._detail || {}).ai_policy;
+        if (!A || !A._applyAiGating || !info || !document.getElementById('mp-detail-platforms')) return;
+        const live = A._aiMarkersIn(info, [...this._tagsFromTextarea(), ...A._scopeOverrideTags('#mp-detail-platforms')]);
+        A._applyAiGating('#mp-detail-platforms', info, [...new Set([...(info.markers || []), ...live])]);
     },
 
     /* Clear the local record of a post that no longer exists upstream.
