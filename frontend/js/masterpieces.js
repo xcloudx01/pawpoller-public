@@ -1203,7 +1203,7 @@ window.Masterpieces = {
     _aiPolicyProblem(platforms, overrides) {
         const info = (this._detail || {}).ai_policy;
         if (!info) return ''; // execution gate still applies
-        const normalize = t => String(t).trim().toLowerCase().replace(/[\\s_#-]+/g, '');
+        const normalize = t => String(t).trim().toLowerCase().replace(/[\s_#-]+/g, '');
         const aliases = new Set(info.aliases);
         const found = [...new Set([...info.markers,
             ...Object.values(overrides || {}).flat().filter(t => aliases.has(normalize(t)))])];
