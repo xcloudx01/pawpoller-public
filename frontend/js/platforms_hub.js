@@ -191,10 +191,12 @@ window.PlatformsHub = (function () {
         const unset = window.sortByPlatformName(visible.filter(p => !p.configured), p => p.code);
         const hidden = known.filter(p => !shownCodes.has(p.code));
         const attention = (data.attention || []).filter(a => shownCodes.has(a.code) && !offSet.has(a.code));
+        // Inactive = set up but every account switched off, or not set up at all. A toggle with a fixed
+        // label: pressed (✓, highlighted) shows them for this visit.
         const offCount = (data.platforms || []).filter(p => p.configured && disabledCodes.includes(p.code)
-            && shownCodes.has(p.code)).length;
-        const offBtn = offCount ? `<button type="button" class="btn${showOff ? ' btn-primary' : ''}" data-act="toggle-off"
-            title="${showOff ? 'Hide platforms whose accounts are all switched off' : 'Platforms whose accounts are all switched off in Accounts are hidden. Show them until you leave this page.'}">${showOff ? 'Hide disabled' : `Show disabled (${offCount})`}</button>` : '';
+            && shownCodes.has(p.code)).length + unset.length;
+        const offBtn = offCount ? `<button type="button" class="btn${showOff ? ' btn-primary' : ''}" data-act="toggle-off" aria-pressed="${showOff}"
+            title="Platforms with their accounts switched off, or not set up yet. Shown until you leave this page while on.">${showOff ? '✓ ' : ''}Show inactive (${offCount})</button>` : '';
         const s = data.summary || {};
         const bits = [`<span class="ph-dot ph-dot--ok" aria-hidden="true"></span><b>${s.working || 0}</b> working`];
         if (attention.length) bits.push(`<span class="ph-dot ph-dot--bad" aria-hidden="true"></span><b>${new Set(attention.map(a => a.code)).size}</b> need you`);
@@ -224,7 +226,7 @@ window.PlatformsHub = (function () {
             body = `<div class="ph-grid">${ordered(mine).map(tile).join('')}</div>`;
         }
 
-        const chips = unset.length ? `
+        const chips = (unset.length && showOff) ? `
             <section class="ph-sec" aria-labelledby="ph-unset-h">
                 <h2 class="ph-h" id="ph-unset-h">Not set up <span class="ph-count">${unset.length}</span></h2>
                 <div class="ph-chips">${unset.map(p => `<span class="ph-chip">${logo(p.code)}${esc(plat(p.code).label)}

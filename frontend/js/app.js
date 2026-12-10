@@ -7485,11 +7485,11 @@ const App = {
 
         const tools = `<div class="dash-tools">${Components.dateRangeBar(this._dateRange)}`
             + `<button class="btn btn-secondary" id="dash-overnight" title="What happened while you were away">Overnight</button>`
+            // A toggle with a fixed label: pressed (✓, highlighted) shows inactive platforms for this visit.
             + ((this._dashOff || []).length
-                ? `<button class="btn ${this._dashShowOff ? 'btn-primary' : 'btn-secondary'}" id="dash-show-off" title="${this._dashShowOff
-                    ? 'Hide platforms with no enabled account again'
-                    : 'Platforms with no enabled account are hidden. Show them until you leave the Overview: ' + Utils.escapeHtml(this._dashOff.map(c => (window.platformByCode && (window.platformByCode(c) || {}).label) || c).join(', '))}">${this._dashShowOff
-                    ? 'Hide disabled' : `Show disabled (${this._dashOff.length})`}</button>`
+                ? `<button class="btn ${this._dashShowOff ? 'btn-primary' : 'btn-secondary'}" id="dash-show-off" aria-pressed="${!!this._dashShowOff}"`
+                    + ` title="Platforms with no enabled account (switched off, or not set up): ${Utils.escapeHtml(this._dashOff.map(c => (window.platformByCode && (window.platformByCode(c) || {}).label) || c).join(', '))}. Shown until you leave the Overview while on.">`
+                    + `${this._dashShowOff ? '✓ ' : ''}Show inactive (${this._dashOff.length})</button>`
                 : '')
             + `<button class="btn ${edit ? 'btn-primary' : 'btn-secondary'}" id="dash-customize">${edit ? '✓ Done' : '⚙ Customize'}</button></div>`;
         const hint = edit ? '<div class="dash-edit-hint">Drag to reorder · ⤢ resize · \u{1F43E} platforms · × remove · or add a widget below.</div>' : '';
