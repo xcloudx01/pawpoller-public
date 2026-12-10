@@ -1269,7 +1269,7 @@ const App = {
             // Spec 053: Start is everyone's home unless Settings says Overview.
             window.Start.render(parts[0] === 'start' ? parts[1] : null);
         } else if (hash === '/' || hash === '' || parts[0] === 'overview') {
-            if (!wasOverview) this._dashShowOff = false;
+            if (!wasOverview) this._dashShow = null;    // back to Enabled only
             this._onOverview = true;
             this.renderOverview();
         } else if (parts[0] === 'platforms') {
@@ -5279,9 +5279,14 @@ const App = {
             const accts = accountsResp && Array.isArray(accountsResp.accounts) ? accountsResp.accounts : null;
             const live = new Set((accts || []).filter(a => a.enabled).map(a => a.platform));
             // Every registered platform, not just the polled ones: a post-only site (Podcast feed) has a
-            // Platform health chip too.
+            // Platform health chip too. Group per platforms.js: enabled / posted before / unused.
             const allCodes = [...new Set([...codes, ...(window.PLATFORMS || []).map(p => p.code)])];
-            this._dashOff = accts ? allCodes.filter(c => !live.has(c)) : [];
+            const works = {};
+            platRollup.forEach(r => { works[r.code] = r.subs || 0; });
+            this._dashGroup = {};
+            allCodes.forEach(c => {
+                this._dashGroup[c] = (!accts || live.has(c)) ? 'enabled' : (works[c] > 0 ? 'posted' : 'unused');
+            });
             this._dashCtx = {
                 charts: chartSpecs,
                 topViewed, topFaved,
@@ -7049,7 +7054,7 @@ const App = {
         const label = c => (PH && PH.LABELS && PH.LABELS[c]) || c;
         const emoji = c => { const p = (window.PLATFORMS || []).find(x => x.code === c); return p && p.emoji ? p.emoji : ''; };
         // Same rule as the rest of the Overview: no enabled account, no chip, unless "Show disabled" is on.
-        const off = new Set(this._dashShowOff ? [] : (this._dashOff || []));
+        const off = this._dashHidden();
         const chips = codes.filter(c => !off.has(c)).map(c => {
             const st = PH ? PH.classify(c) : 'unknown';
             return `<span class="hs-chip" data-hs="${c}" title="${Utils.escapeHtml(label(c))}">`
@@ -7462,9 +7467,14 @@ const App = {
      * edit (cheap; no re-fetch). */
     /* The Overview's data without platforms that have no enabled account, unless the
      * temporary "Show disabled" is on. Filtering here (not at fetch) keeps the toggle instant. */
+    _dashHidden() {
+        const shown = this._dashShow || new Set(['enabled']);
+        return new Set(Object.keys(this._dashGroup || {}).filter(c => !shown.has(this._dashGroup[c])));
+    },
+
     _dashScoped() {
         const ctx = this._dashCtx;
-        const off = new Set(this._dashShowOff ? [] : (this._dashOff || []));
+        const off = this._dashHidden();
         if (!ctx || !off.size) return ctx;
         const keep = code => !off.has(code);
         return {
@@ -7488,12 +7498,12 @@ const App = {
 
         const tools = `<div class="dash-tools">${Components.dateRangeBar(this._dateRange)}`
             + `<button class="btn btn-secondary" id="dash-overnight" title="What happened while you were away">Overnight</button>`
-            // A toggle with a fixed label: pressed (✓, highlighted) shows inactive platforms for this visit.
-            + ((this._dashOff || []).length
-                ? `<button class="btn ${this._dashShowOff ? 'btn-primary' : 'btn-secondary'}" id="dash-show-off" aria-pressed="${!!this._dashShowOff}"`
-                    + ` title="Platforms with no enabled account (switched off, or not set up): ${Utils.escapeHtml(this._dashOff.map(c => (window.platformByCode && (window.platformByCode(c) || {}).label) || c).join(', '))}. Shown until you leave the Overview while on.">`
-                    + `${this._dashShowOff ? '✓ ' : ''}Show inactive (${this._dashOff.length})</button>`
-                : '')
+            // Show: Enabled / Posted before / Unused (platforms.js). Lasts one visit.
+            + (() => {
+                const counts = {};
+                Object.values(this._dashGroup || {}).forEach(g => { counts[g] = (counts[g] || 0) + 1; });
+                return window.platformGroupToggles ? window.platformGroupToggles(counts, this._dashShow || new Set(['enabled'])) : '';
+            })()
             + `<button class="btn ${edit ? 'btn-primary' : 'btn-secondary'}" id="dash-customize">${edit ? '✓ Done' : '⚙ Customize'}</button></div>`;
         const hint = edit ? '<div class="dash-edit-hint">Drag to reorder · ⤢ resize · \u{1F43E} platforms · × remove · or add a widget below.</div>' : '';
 
@@ -7535,10 +7545,13 @@ const App = {
         }));
 
         document.getElementById('dash-overnight')?.addEventListener('click', () => window.Overnight && Overnight.manual());
-        document.getElementById('dash-show-off')?.addEventListener('click', () => {
-            this._dashShowOff = !this._dashShowOff;
-            this._renderDashboard();
-        });
+        document.querySelectorAll('.dash-tools [data-pgroup]').forEach(b => b.addEventListener('click', () => {
+            if (!this._dashShow) this._dashShow = new Set(['enabled']);
+            if (window.togglePlatformGroup(this._dashShow, b.dataset.pgroup)) {
+                this._renderDashboard();
+                document.querySelector(`.dash-tools [data-pgroup="${b.dataset.pgroup}"]`)?.focus();
+            }
+        }));
         document.getElementById('dash-customize')?.addEventListener('click', () => {
             this._dashEdit = !this._dashEdit;
             this._renderDashboard();

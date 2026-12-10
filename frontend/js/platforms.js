@@ -277,6 +277,38 @@
     window.platformRoute = platformRoute;
     window.platformStat = platformStat;
     window.platformMetricLabel = platformMetricLabel;
+    /* Platform groups for the Overview and Platforms page "Show" toggles. Every platform is in one:
+     *   enabled — at least one account switched on
+     *   posted  — nothing switched on, but works there (history, stats)
+     *   unused  — nothing switched on, nothing posted (never set up, or set up and never used)
+     * platformGroupToggles(counts, shown) is the toggle row: fixed labels, pressed = shown, the last
+     * pressed one can't be released (the page would be empty). Empty groups get no button. */
+    const PLATFORM_GROUPS = [
+        ['enabled', 'Enabled', 'At least one account switched on'],
+        ['posted', 'Posted before', 'No account switched on, but you have works there'],
+        ['unused', 'Unused', 'No account switched on and nothing posted there'],
+    ];
+    function platformGroupToggles(counts, shown) {
+        const present = PLATFORM_GROUPS.filter(([k]) => (counts[k] || 0) > 0);
+        if (present.length < 2) return '';            // nothing to choose between
+        const pressed = present.filter(([k]) => shown.has(k)).length;
+        return `<div class="ph-seg pg-toggles" role="group" aria-label="Show platforms">`
+            + `<span class="pg-toggles-label">Show</span>`
+            + present.map(([k, label, tip]) => {
+                const on = shown.has(k);
+                const lock = on && pressed === 1;
+                return `<button type="button" data-pgroup="${k}" aria-pressed="${on}"${lock ? ' aria-disabled="true"' : ''}`
+                    + ` title="${tip}${lock ? ' (at least one group stays on)' : ''}">${on ? '✓ ' : ''}${label} <span class="pg-n">${counts[k]}</span></button>`;
+            }).join('') + `</div>`;
+    }
+    /* Toggle one group in a Set, never emptying it. Returns true when it changed. */
+    function togglePlatformGroup(shown, key) {
+        if (shown.has(key)) { if (shown.size === 1) return false; shown.delete(key); }
+        else shown.add(key);
+        return true;
+    }
+    window.platformGroupToggles = platformGroupToggles;
+    window.togglePlatformGroup = togglePlatformGroup;
     window.visiblePlatforms = visiblePlatforms;
     window.sortByPlatformName = sortByPlatformName;
     window.isPlatformVisible = isPlatformVisible;
