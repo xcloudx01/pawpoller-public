@@ -1086,6 +1086,10 @@ def _prepare_render(artwork, platform: str, poster, variant, *, multi: bool, acc
                                         or (variant or {}).get("key") or ""))
         logger.warning("Artwork %s on %s: %s", artwork.name, platform, e)
         return None, []
+    from posting import ai_policy
+    ai_error = ai_policy.refusal(artwork, platform, package.tags)
+    if ai_error:
+        return package, [ai_error]
     if variant:
         logger.info("Artwork %s on %s: posting the %r render (rated %s)", artwork.name,
                     platform, variant.get("label") or variant.get("key"),

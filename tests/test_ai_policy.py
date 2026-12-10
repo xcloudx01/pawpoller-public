@@ -1,0 +1,42 @@
+from types import SimpleNamespace
+
+import pytest
+
+from posting import ai_policy
+
+
+def art(tags=None, variants=None):
+    return SimpleNamespace(tags_by_platform=tags or {}, variants=variants or [])
+
+
+@pytest.mark.parametrize("tag", ["ai", "AIART", "#AI-Furry", "ai_generated", "AI assisted"])
+def test_normalized_markers(tag):
+    a = art({"core": [tag]})
+    assert ai_policy.refusal(a, "fa")
+    assert ai_policy.refusal(a, "ib")
+    assert ai_policy.refusal(a, "unknown")
+    assert not ai_policy.refusal(a, "bsky")
+
+
+def test_no_substring_match():
+    assert not ai_policy.markers(art({"core": ["tail", "chair", "portrait", "no_ai"]}))
+
+
+def test_cross_platform_and_variant_evidence_survives_tag_fitting():
+    a = art({"bsky": ["aiart"], "fa": ["furry"]}, [{"tags": {"default": ["ai_generated"]}}])
+    assert ai_policy.refusal(a, "fa", ["furry"])
+    assert ai_policy.refusal(art(), "fa", ["aifurry"])
+
+
+def test_no_marker_does_not_change_ordinary_posting():
+    assert not ai_policy.refusal(art({"core": ["furry"]}), "fa")
+
+
+def test_all_work_posters_classified():
+    from posting.manager import WORK_POSTERS
+    assert WORK_POSTERS <= ai_policy.overview(art())["platforms"].keys()
+
+
+def test_policy_status_is_not_permission():
+    assert not ai_policy.policy("fbr")["automatic"]
+    assert ai_policy.policy("fbr")["evidence"] == "unverified"

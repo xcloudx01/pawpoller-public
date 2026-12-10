@@ -1173,6 +1173,48 @@ window.Masterpieces = {
                         ${note}`;
     },
 
+    /* Keep account/persona grouping intact; show policy groups immediately above
+     * the existing actionable rows. The backend supplies the sole policy registry. */
+    _aiPolicyHtml(m) {
+        const info = m.ai_policy;
+        if (!info) return '';
+        const codes = [...((window.Artwork || {})._PLATFORMS || []), 'r34']
+            .filter(c => !(window.HIDDEN_PLATFORMS || []).includes(c));
+        const label = c => ((window.PLATFORMS || []).find(p => p.code === c) || {}).label || c;
+        const groups = ['No AI', 'AI Allowed', 'AI Allowed*'];
+        return `<details class="artwork-plat-adv" ${info.markers.length ? 'open' : ''}>
+            <summary>AI publishing policy · reviewed ${this.esc(info.reviewed)}</summary>
+            <p class="sec-note">${info.markers.length
+                ? 'AI-related tags detected: ' + this.esc(info.markers.join(', '))
+                : 'No AI-related tags detected. This is not proof of human authorship.'}</p>
+            ${groups.map(group => `<div><strong>${group}</strong>
+                ${codes.filter(c => info.platforms[c]?.group === group).map(c => {
+                    const p = info.platforms[c];
+                    const name = this.esc(label(c));
+                    const title = this.esc(p.note + ' (' + p.evidence + ')');
+                    return `<div class="sec-note">${p.source
+                        ? `<a href="${this.esc(p.source)}" target="_blank" rel="noopener noreferrer">${name}</a>`
+                        : name} — ${title}</div>`;
+                }).join('')}</div>`).join('')}
+            <p class="sec-note">AI Allowed* includes unverified policies, not permission. Automatic publishing is blocked for marked pieces unless the destination is AI Allowed.</p>
+        </details>`;
+    },
+
+    _aiPolicyProblem(platforms, overrides) {
+        const info = (this._detail || {}).ai_policy;
+        if (!info) return ''; // execution gate still applies
+        const normalize = t => String(t).trim().toLowerCase().replace(/[\\s_#-]+/g, '');
+        const aliases = new Set(info.aliases);
+        const found = [...new Set([...info.markers,
+            ...Object.values(overrides || {}).flat().filter(t => aliases.has(normalize(t)))])];
+        if (!found.length) return '';
+        const blocked = platforms.filter(c => !info.platforms[c]?.automatic);
+        if (!blocked.length) return '';
+        const names = blocked.map(c => ((window.PLATFORMS || []).find(p => p.code === c) || {}).label || c);
+        return 'AI policy: detected ' + found.join(', ') + '. Untick ' + names.join(', ')
+            + ' before publishing or scheduling; review their AI policies above.';
+    },
+
     _publishHtml(m) {
         if (m.status === 'junk') {
             // Read-only for a junked piece (§11): every other card stays.
@@ -1205,6 +1247,7 @@ window.Masterpieces = {
                 </div>
                 <div class="mp-edit-actions"><span class="mp-edit-msg muted" id="mp-pub-msg" role="status"></span></div>
                 ${m.pat_paid ? `<p class="bp-warn" id="mp-paid-notice">This was a paid post on Patreon. Posting it elsewhere shows it to everyone there.</p>` : ''}
+                ${this._aiPolicyHtml(m)}
                 <div id="mp-detail-platforms"></div>
                 ${this._r34RowHtml(m)}
                 <div class="schedule-pending" id="mp-scheduled-list"></div>
@@ -1832,6 +1875,8 @@ window.Masterpieces = {
         const msg = document.getElementById('mp-pub-msg');
         const { platforms, accountIds, overrides } = this._publishSelection();
         if (!platforms.length) { if (msg) msg.textContent = 'Tick at least one site.'; return; }
+        const aiProblem = this._aiPolicyProblem(platforms, overrides);
+        if (aiProblem) { if (msg) msg.textContent = aiProblem; return; }
         // Before _applyOverrides: that WRITES tag overrides into the record,
         // and a cancel after it would have silently changed the piece.
         const title = ((this._detail || {}).title) || name.replace(/_/g, ' ');
@@ -1908,6 +1953,8 @@ window.Masterpieces = {
         if (when.getTime() < Date.now()) { if (msg) msg.textContent = 'Pick a time in the future.'; return; }
         const { platforms, accountIds, overrides } = this._publishSelection();
         if (!platforms.length) { if (msg) msg.textContent = 'Tick at least one site.'; return; }
+        const aiProblem = this._aiPolicyProblem(platforms, overrides);
+        if (aiProblem) { if (msg) msg.textContent = aiProblem; return; }
 
         // datetime-local is LOCAL; toISOString() hands the backend a UTC instant,
         // so 8pm AEST fires at 8pm AEST.

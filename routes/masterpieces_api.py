@@ -1125,6 +1125,7 @@ def get_masterpiece(name: str):
         art = artwork_reader.load_artwork(name)
     except FileNotFoundError:
         raise HTTPException(404, detail="Masterpiece not found")
+    from posting import ai_policy
     # Every image file in the folder, hero first (2.152.0) — multi-image tweet
     # sets and preserved SFW/NSFW variants live beside the hero as image_N.*;
     # the detail view renders them as a gallery strip via /api/artwork/image.
@@ -1191,6 +1192,7 @@ def get_masterpiece(name: str):
             "platforms": art.platforms,
             "created_at": art.created_at,
             "canonical_tags": art.tags_by_platform,
+            "ai_policy": ai_policy.overview(art),
             "members": roll["members"],
             "first_posted": first_posted,
             "first_posted_source": first_posted_source,
