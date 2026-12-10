@@ -2,7 +2,7 @@
 
 Snapshot reviewed 2026-12-10. Source of truth: [posting/ai_policy.py](../posting/ai_policy.py).
 This concerns uploading generated artwork, not permission to train on it.
-No AI = prohibited, or conservatively treated as prohibited based on secondary evidence (SoFurry, Itaku, e621).
+No AI = prohibited, or conservatively treated as prohibited based on secondary evidence (Itaku).
 AI Allowed = no blanket ban identified; all ordinary content rules still apply.
 AI Allowed* = conditional or unresolved; **not** a positive permission if evidence is unverified.
 

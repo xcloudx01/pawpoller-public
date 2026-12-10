@@ -68,3 +68,9 @@ def test_marker_sources_separate_what_the_editor_can_remove():
     src = ai_policy.marker_sources(a)
     assert src == {"canonical": ["aiart", "comfyui"], "platforms": {"fa": ["AI"]}, "variants": ["ai_generated"]}
     assert ai_policy.overview(a)["sources"] == src
+
+
+def test_sofurry_and_e621_link_their_own_rules():
+    assert ai_policy.policy("sf")["source"] == "https://sofurry.com/legal/aup#ai-generated-works"
+    assert ai_policy.policy("e621")["source"] == "https://e621.net/help/uploading_guidelines"
+    assert ai_policy.policy("sf")["evidence"] == ai_policy.policy("e621")["evidence"] == "official"
