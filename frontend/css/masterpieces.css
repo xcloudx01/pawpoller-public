@@ -546,7 +546,7 @@ html[data-mobile="1"] #shelf-view-btn { display: none; }
 .mp-usable-only { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 #mp-detail-platforms.usable-only .artwork-plat-row.is-media-refused,
 #mp-detail-platforms.usable-only .artwork-plat-row.is-ai-refused,
-#mp-detail-platforms.usable-only .artwork-plat-row.is-posted,
+#mp-detail-platforms.usable-only .artwork-plat-row.is-posted:not(.is-gone),
 #mp-detail-platforms.usable-only .other-sites,
 #mp-detail-platforms.usable-only .other-sites-lead { display: none; }
 
@@ -560,3 +560,9 @@ html[data-mobile="1"] #shelf-view-btn { display: none; }
 .posted-links { display: inline-flex; gap: 10px; margin-left: auto; }
 .posted-open { font-size: 12.5px; color: var(--success); text-decoration: none; white-space: nowrap; }
 .posted-open:hover, .posted-open:focus-visible { text-decoration: underline; }
+/* Dead-link check: a post the site says is gone. Warning, not success; Forget is the way out. */
+#mp-detail-platforms .artwork-plat-row.is-posted.is-gone { background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.artwork-plat-row.is-gone .posted-mark { background: var(--warning); }
+.posted-open.is-gone { color: var(--warning); }
+.posted-why { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--warning); }
+.posted-why .posted-recheck { font-size: 12px; background: none; border: 0; padding: 0; color: var(--text-muted); text-decoration: underline; cursor: pointer; }

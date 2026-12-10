@@ -1690,7 +1690,7 @@ window.Masterpieces = {
             const safe = url && Utils.safeUrl(url);
             if (!code || !safe) return;
             const list = liveUrls[code] = liveUrls[code] || [];
-            if (!list.includes(safe)) list.push(safe);
+            if (!list.some(x => x.raw === url)) list.push({ raw: url, safe });
         });
         host.querySelectorAll('.artwork-plat-row').forEach(row => {
             const platform = row.dataset.platform;
@@ -1712,10 +1712,11 @@ window.Masterpieces = {
             if (urls.length && !row.querySelector('.posted-links')) {
                 const links = document.createElement('span');
                 links.className = 'posted-links';
-                urls.slice(0, 3).forEach((url, i) => {
+                urls.slice(0, 3).forEach((u, i) => {
                     const a = document.createElement('a');
                     a.className = 'posted-open';
-                    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                    a.href = u.safe; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                    a.dataset.rawUrl = u.raw;           // the stored URL: what the link check reports on
                     a.title = 'Open the live post in your browser';
                     a.textContent = i ? `${i + 1} ↗` : 'View post ↗';
                     links.appendChild(a);
@@ -1739,6 +1740,7 @@ window.Masterpieces = {
         });
         await window.Artwork._populateAccountSelectors({ hideSwitchedOff: true });
         this._applyAiGating();
+        this._checkLiveLinks(name);         // background: flags posts deleted on the site
         // "Usable only": remembered across pieces; CSS hides the faded rows and the Other sites group.
         const only = document.getElementById('mp-usable-only');
         if (only) {
@@ -1752,6 +1754,53 @@ window.Masterpieces = {
             });
         }
         this._loadScheduled(name);
+    },
+
+    /* Dead-link sanity check (link_check.py). A post deleted on the website still looks "posted"
+     * here; ask the sites, and flag only clear "not found" answers. Never forgets anything:
+     * the row says so and Forget is the user's call. Unknown (bot checks, timeouts) changes nothing. */
+    async _checkLiveLinks(name, { force = false } = {}) {
+        const host = document.getElementById('mp-detail-platforms');
+        if (!host || !host.querySelector('.posted-open')) return;
+        let res;
+        try { res = ((await API.checkMasterpieceLinks(name, { force })) || {}).results || {}; } catch (e) { return; }
+        if (this._current !== name) return;      // navigated away meanwhile
+        host.querySelectorAll('.artwork-plat-row.is-posted').forEach(row => {
+            const links = [...row.querySelectorAll('.posted-open')];
+            if (!links.length) return;
+            let gone = 0;
+            links.forEach((a, i) => {
+                const r = res[a.dataset.rawUrl];
+                const dead = !!(r && r.state === 'gone');
+                a.classList.toggle('is-gone', dead);
+                a.textContent = dead ? (i ? `${i + 1} not found ↗` : 'Not found ↗') : (i ? `${i + 1} ↗` : 'View post ↗');
+                a.title = dead ? `Looks deleted: ${r.reason}. Open it to confirm.` : 'Open the live post in your browser';
+                if (dead) gone++;
+            });
+            const all = gone === links.length;
+            row.classList.toggle('is-gone', all);
+            const mark = row.querySelector('.posted-mark');
+            if (mark) {
+                mark.textContent = all ? '!' : '✓';
+                mark.title = all ? 'This post looks deleted on the site' : 'Already posted here';
+                mark.setAttribute('aria-label', all ? 'Post not found' : 'Posted');
+            }
+            let why = row.querySelector('.posted-why');
+            if (gone) {
+                if (!why) {
+                    why = document.createElement('p'); why.className = 'posted-why';
+                    why.innerHTML = '<span></span> <button type="button" class="btn-link posted-recheck">Check again</button>';
+                    why.querySelector('.posted-recheck').onclick = () => {
+                        why.querySelector('span').textContent = 'Checking…';
+                        this._checkLiveLinks(name, { force: true });
+                    };
+                    row.appendChild(why);
+                }
+                why.querySelector('span').textContent = all
+                    ? 'Not found on the site: deleted there? Use Forget to post it again.'
+                    : `${gone} of ${links.length} posts here weren't found on the site.`;
+            } else if (why) why.remove();
+        });
     },
 
     /* Grey out "No AI" sites while the piece carries an AI tag: saved tags (all sites + renders),
