@@ -7,8 +7,9 @@ AI Allowed = no blanket ban identified; all ordinary content rules still apply.
 AI Allowed* = conditional or unresolved; **not** a positive permission if evidence is unverified.
 
 ## Minimal patch
-Library detail exposes the registry and detected signals. Its Publish to more card
-shows grouped platform policy links above the existing persona/account rows.
+Library detail exposes the registry and detected signals. An always-visible "AI site rules"
+button in the Tags header (Library and new-post form) opens the grouped list in a popup and
+highlights with the found tags. No AI site rows grey out live while the post has AI tags.
 Before Publish now or Schedule, saved and unsaved override tags are checked.
 The backend render preparation checks original piece tags, platform overrides,
 variants and package tags before metadata stripping, and refuses risky targets.

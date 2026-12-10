@@ -1132,7 +1132,8 @@ window.Masterpieces = {
             <section class="card" aria-labelledby="mp-sec-tags">
                 <div class="sec-title"><h2 id="mp-sec-tags">Tags</h2>
                     <span><button class="btn btn-sm btn-browse" data-mp-tagbrowse type="button" title="Pick from the tag library">🏷️ Browse library</button>
-                    <button class="btn btn-sm btn-browse" data-tag-group="mp-e-tags" type="button">➕ Tag group</button></span></div>
+                    <button class="btn btn-sm btn-browse" data-tag-group="mp-e-tags" type="button">➕ Tag group</button>
+                    ${window.Artwork && Artwork._aiRulesButton ? Artwork._aiRulesButton('#mp-detail-platforms') : ''}</span></div>
                 <p class="sec-note">Tag it fully — each site takes what it can. Drag to reorder: a site that caps tags keeps the first ones.</p>
                 <div class="tagblock">
                     <div class="tagbar"><span class="tagcount"><b id="mp-tagcount">${tagList.length}</b> tags · <b id="mp-corecount">–</b> core</span></div>
@@ -1171,33 +1172,6 @@ window.Masterpieces = {
                             ${vs.map(v => `<option value="${this.esc(v.key)}">${this.esc(v.label || v.key)}</option>`).join('')}
                         </select>
                         ${note}`;
-    },
-
-    /* Keep account/persona grouping intact; show policy groups immediately above
-     * the existing actionable rows. The backend supplies the sole policy registry. */
-    _aiPolicyHtml(m) {
-        const info = m.ai_policy;
-        if (!info) return '';
-        const codes = [...((window.Artwork || {})._PLATFORMS || []), 'r34']
-            .filter(c => !(window.HIDDEN_PLATFORMS || []).includes(c));
-        const label = c => ((window.PLATFORMS || []).find(p => p.code === c) || {}).label || c;
-        const groups = ['No AI', 'AI Allowed', 'AI Allowed*'];
-        return `<details class="artwork-plat-adv" ${info.markers.length ? 'open' : ''}>
-            <summary>AI publishing policy · reviewed ${this.esc(info.reviewed)}</summary>
-            <p class="sec-note">${info.markers.length
-                ? 'AI-related tags detected: ' + this.esc(info.markers.join(', '))
-                : 'No AI-related tags detected. This is not proof of human authorship.'}</p>
-            ${groups.map(group => `<div><strong>${group}</strong>
-                ${codes.filter(c => info.platforms[c]?.group === group).map(c => {
-                    const p = info.platforms[c];
-                    const name = this.esc(label(c));
-                    const title = this.esc(p.note + ' (' + p.evidence + ')');
-                    return `<div class="sec-note">${p.source
-                        ? `<a href="${this.esc(p.source)}" target="_blank" rel="noopener noreferrer">${name}</a>`
-                        : name} — ${title}</div>`;
-                }).join('')}</div>`).join('')}
-            <p class="sec-note">AI Allowed* includes unverified policies, not permission. Automatic publishing is blocked for marked pieces unless the destination is AI Allowed.</p>
-        </details>`;
     },
 
     _aiPolicyProblem(platforms, overrides) {
@@ -1249,7 +1223,6 @@ window.Masterpieces = {
                 </div>
                 <div class="mp-edit-actions"><span class="mp-edit-msg muted" id="mp-pub-msg" role="status"></span></div>
                 ${m.pat_paid ? `<p class="bp-warn" id="mp-paid-notice">This was a paid post on Patreon. Posting it elsewhere shows it to everyone there.</p>` : ''}
-                ${this._aiPolicyHtml(m)}
                 <div id="mp-detail-platforms"></div>
                 ${this._r34RowHtml(m)}
                 <div class="schedule-pending" id="mp-scheduled-list"></div>

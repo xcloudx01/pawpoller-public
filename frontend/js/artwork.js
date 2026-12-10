@@ -126,6 +126,7 @@ window.Artwork = {
                         </label>
                         <button type="button" class="btn btn-sm" id="art-tag-browse">🏷️ Browse tag library</button>
                         <button type="button" class="btn btn-sm" data-tag-group="art-tags">➕ Tag group</button>
+                        ${this._aiRulesButton('#art-platforms')}
                     </div>
                     <div class="card">
                         <h3>Publish to</h3>
@@ -165,6 +166,7 @@ window.Artwork = {
     _applyAiGating(scope, info, markers) {
         if (!info) return;
         const found = markers || [];
+        this._aiRulesMark(scope, found);
         document.querySelectorAll(`${scope} .artwork-plat-row[data-platform]`).forEach(row => {
             const p = (info.platforms || {})[row.dataset.platform];
             const refuse = !!(found.length && p && p.group === 'No AI');
@@ -187,6 +189,56 @@ window.Artwork = {
                 why.textContent = 'No AI site ― this piece has AI tags (' + found.join(', ') + ').';
             } else if (why) why.remove();
         });
+    },
+    /* "AI site rules": an always-there button in the Tags header (never hidden, so the rules can be
+     * read before tagging). It highlights with the found tags while the post has any; the grouped
+     * list opens in a popup instead of taking room in the publish card. */
+    _aiRulesButton(scope) {
+        return `<button type="button" class="btn btn-sm btn-browse btn-ai-rules" data-ai-rules="${scope}"
+            title="Which sites accept AI-generated work">🤖 AI site rules<span class="ai-rules-hit"></span></button>`;
+    },
+    _aiRulesMark(scope, found) {
+        this._aiFound = { ...(this._aiFound || {}), [scope]: found };
+        const btn = document.querySelector(`[data-ai-rules="${scope}"]`);
+        if (!btn) return;
+        btn.classList.toggle('is-ai-hit', found.length > 0);
+        const hit = btn.querySelector('.ai-rules-hit');
+        if (hit) hit.textContent = found.length ? ' · ' + found.join(', ') : '';
+    },
+    async _openAiRules(scope) {
+        const info = scope === '#mp-detail-platforms'
+            ? ((window.Masterpieces || {})._detail || {}).ai_policy
+            : await this._aiPolicyInfo();
+        if (!info) { this._toast('error', 'AI site rules are unavailable right now'); return; }
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const found = (this._aiFound || {})[scope] || [];
+        const codes = [...(this._PLATFORMS || []), 'r34'].filter(c => !(window.HIDDEN_PLATFORMS || []).includes(c));
+        const label = c => ((window.PLATFORMS || []).find(p => p.code === c) || {}).label || c;
+        const groups = ['No AI', 'AI Allowed', 'AI Allowed*'];
+        const ov = document.createElement('div');
+        ov.className = 'modal-overlay open';
+        ov.setAttribute('role', 'dialog');
+        ov.setAttribute('aria-modal', 'true');
+        ov.setAttribute('aria-labelledby', 'ai-rules-title');
+        ov.innerHTML = `<div class="modal-panel ai-rules">
+            <h3 id="ai-rules-title">AI site rules <span class="muted">· reviewed ${esc(info.reviewed)}</span></h3>
+            <p class="sec-note">${found.length
+                ? 'This piece has AI tags: <strong>' + esc(found.join(', ')) + '</strong>. No AI sites are greyed out; AI Allowed* sites are refused when posting.'
+                : 'No AI tags on this piece. That is not proof of human authorship.'}</p>
+            ${groups.map(g => `<h4>${g}</h4><ul class="ai-rules-list">${codes.filter(c => (info.platforms[c] || {}).group === g).map(c => {
+                const p = info.platforms[c];
+                const name = p.source ? `<a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">${esc(label(c))}</a>` : esc(label(c));
+                return `<li><b>${name}</b> — ${esc(p.note)} <span class="muted">(${esc(p.evidence)})</span></li>`;
+            }).join('')}</ul>`).join('')}
+            <p class="sec-note">AI Allowed* includes unverified policies, not permission. Automatic publishing of an AI-tagged piece goes only to AI Allowed sites.</p>
+            <div class="pub-confirm-actions modal-footer"><button type="button" class="btn btn-primary" data-ai-rules-close>Close</button></div>
+        </div>`;
+        const close = () => { ov.remove(); document.removeEventListener('keydown', onKey, true); };
+        const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+        ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-ai-rules-close]')) close(); });
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(ov);
+        const btn = ov.querySelector('[data-ai-rules-close]'); if (btn) btn.focus();
     },
     async _regateFormAi() {
         const info = await this._aiPolicyInfo();
@@ -1730,4 +1782,9 @@ document.addEventListener('input', (e) => {
     if (!t || !t.matches) return;
     if (t.matches('#art-tags, #art-platforms .art-plat-tags')) window.Artwork._regateFormAi();
     else if (t.matches('#mp-e-tags, #mp-detail-platforms .art-plat-tags') && window.Masterpieces) window.Masterpieces._applyAiGating();
+});
+
+document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest && e.target.closest('[data-ai-rules]');
+    if (b) { e.preventDefault(); window.Artwork._openAiRules(b.dataset.aiRules); }
 });
