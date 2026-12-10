@@ -40,7 +40,7 @@ _ROWS = {
     "tg": (YES, "No blanket generated-art ban identified in general terms; channel rules and ordinary content restrictions still apply.", "https://telegram.org/tos", "official general terms"),
     "pod": (YES, "Local feed; no third-party upload policy here. Any distribution directory has its own rules.", "", "local"),
     "fn": (CONDITIONAL, "Published upload policy does not resolve AI permission; verify with the site before posting.", "https://about.furrynetwork.com/acceptable-upload-policy/", "unverified"),
-    "fbr": (CONDITIONAL, "Current AI upload rules not verified; do not infer permission.", "https://furbooru.org/pages/rules", "unverified"),
+    "fbr": (CONDITIONAL, "No AI-only pieces: AI may only be the inspiration or basis for a manually finished artwork. Anything that used AI must be tagged \"machine learning assisted\" and carry an editor: tag with a valid source.", "https://furbooru.org/pages/rules", "official"),
     "tum": (CONDITIONAL, "AI-specific permission not verified; ordinary content restrictions and labels still apply.", "https://help.tumblr.com/article-categories/policy/", "unverified"),
     "wp": (CONDITIONAL, "AI-specific permission not verified; check current Wattpad content rules.", "", "unverified"),
     "pic": (CONDITIONAL, "Streaming terms found; AI-specific rules not verified.", "https://picarto.tv/site/terms", "unverified"),

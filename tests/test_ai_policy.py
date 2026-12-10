@@ -38,8 +38,15 @@ def test_all_work_posters_classified():
 
 
 def test_policy_status_is_not_permission():
-    assert not ai_policy.policy("fbr")["automatic"]
-    assert ai_policy.policy("fbr")["evidence"] == "unverified"
+    assert not ai_policy.policy("fn")["automatic"]
+    assert ai_policy.policy("fn")["evidence"] == "unverified"
+
+
+def test_furbooru_is_conditional_with_its_own_rules():
+    p = ai_policy.policy("fbr")
+    assert p["group"] == ai_policy.CONDITIONAL and not p["automatic"]
+    assert p["source"] == "https://furbooru.org/pages/rules" and p["evidence"] == "official"
+    assert "machine learning assisted" in p["note"]
 
 
 def test_corrected_classifications():
