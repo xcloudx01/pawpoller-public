@@ -1683,13 +1683,46 @@ window.Masterpieces = {
             ...(m.publications || []).filter(p => p.status === 'posted').map(p => p.platform),
             ...(m.locations || []).map(l => l.platform),
         ].filter(Boolean));
+        // Where each posted site's live post is: published URLs first, then linked uploads.
+        const liveUrls = {};
+        [...(m.publications || []).filter(p => p.status === 'posted').map(p => [p.platform, p.external_url]),
+         ...(m.locations || []).map(l => [l.platform, l.url])].forEach(([code, url]) => {
+            const safe = url && Utils.safeUrl(url);
+            if (!code || !safe) return;
+            const list = liveUrls[code] = liveUrls[code] || [];
+            if (!list.includes(safe)) list.push(safe);
+        });
         host.querySelectorAll('.artwork-plat-row').forEach(row => {
             const platform = row.dataset.platform;
             if (!posted.has(platform)) return;
-            row.style.opacity = '.5';
+            // Done, not unavailable: a check in place of the box and a link to the live post.
             row.classList.add('is-posted');
             const cb = row.querySelector('.art-plat-check');
-            if (cb) { cb.disabled = true; cb.title = 'Already on this site'; }
+            if (cb) { cb.checked = false; cb.disabled = true; cb.title = 'Already on this site'; }
+            const toggle = row.querySelector('.artwork-plat-toggle');
+            if (toggle && !toggle.querySelector('.posted-mark')) {
+                const mark = document.createElement('span');
+                mark.className = 'posted-mark';
+                mark.title = 'Already posted here';
+                mark.setAttribute('aria-label', 'Posted');
+                mark.textContent = '✓';
+                toggle.prepend(mark);
+            }
+            const urls = liveUrls[platform] || [];
+            if (urls.length && !row.querySelector('.posted-links')) {
+                const links = document.createElement('span');
+                links.className = 'posted-links';
+                urls.slice(0, 3).forEach((url, i) => {
+                    const a = document.createElement('a');
+                    a.className = 'posted-open';
+                    a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                    a.title = 'Open the live post in your browser';
+                    a.textContent = i ? `${i + 1} ↗` : 'View post ↗';
+                    links.appendChild(a);
+                });
+                const slot = row.querySelector('.art-acct-slot');
+                if (slot) slot.after(links); else row.appendChild(links);
+            }
             // A dimmed row is a dead end when the upload no longer exists:
             // PawPoller cannot see a deletion made on the site, so a post you
             // removed upstream (wrong account, wrong file) keeps this platform

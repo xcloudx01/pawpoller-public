@@ -549,3 +549,14 @@ html[data-mobile="1"] #shelf-view-btn { display: none; }
 #mp-detail-platforms.usable-only .artwork-plat-row.is-posted,
 #mp-detail-platforms.usable-only .other-sites,
 #mp-detail-platforms.usable-only .other-sites-lead { display: none; }
+
+/* Already posted: shown as done (check + tint + link to the live post), not faded as unavailable. */
+#mp-detail-platforms .artwork-plat-row.is-posted { background: color-mix(in srgb, var(--success) 9%, transparent); border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+#mp-detail-platforms .artwork-plat-row.is-posted .art-plat-check,
+#mp-detail-platforms .artwork-plat-row.is-posted .artwork-plat-adv { display: none; }
+#mp-detail-platforms .artwork-plat-row.is-posted .artwork-plat-toggle { cursor: default; }
+.posted-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
+               background: var(--success); color: var(--bg-primary, #111); font-size: 12px; font-weight: 700; flex: none; }
+.posted-links { display: inline-flex; gap: 10px; margin-left: auto; }
+.posted-open { font-size: 12.5px; color: var(--success); text-decoration: none; white-space: nowrap; }
+.posted-open:hover, .posted-open:focus-visible { text-decoration: underline; }
