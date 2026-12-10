@@ -1205,14 +1205,16 @@ window.Masterpieces = {
         if (!info) return ''; // execution gate still applies
         const normalize = t => String(t).trim().toLowerCase().replace(/[\s_#-]+/g, '');
         const aliases = new Set(info.aliases);
-        const found = [...new Set([...info.markers,
+        const found = [...new Set([...this._liveAiMarkers(platforms),
             ...Object.values(overrides || {}).flat().filter(t => aliases.has(normalize(t)))])];
-        if (!found.length) return '';
         const blocked = platforms.filter(c => !info.platforms[c]?.automatic);
         if (!blocked.length) return '';
         const names = blocked.map(c => ((window.PLATFORMS || []).find(p => p.code === c) || {}).label || c);
-        return 'AI policy: detected ' + found.join(', ') + '. Untick ' + names.join(', ')
+        if (found.length) return 'AI policy: detected ' + found.join(', ') + '. Untick ' + names.join(', ')
             + ' before publishing or scheduling; review their AI policies above.';
+        // Removed in the editor but not saved: the post would still go out with the saved tags.
+        const saved = (info.sources ? info.sources.canonical : info.markers) || [];
+        return saved.length ? 'Save the tag changes first: the saved tags still include ' + saved.join(', ') + '.' : '';
     },
 
     _publishHtml(m) {
@@ -1736,8 +1738,28 @@ window.Masterpieces = {
     _applyAiGating() {
         const A = window.Artwork, info = (this._detail || {}).ai_policy;
         if (!A || !A._applyAiGating || !info || !document.getElementById('mp-detail-platforms')) return;
-        const live = A._aiMarkersIn(info, [...this._tagsFromTextarea(), ...A._scopeOverrideTags('#mp-detail-platforms')]);
-        A._applyAiGating('#mp-detail-platforms', info, [...new Set([...(info.markers || []), ...live])]);
+        A._applyAiGating('#mp-detail-platforms', info, this._liveAiMarkers());
+    },
+
+    /* The AI tags as the page stands NOW: the tag editor replaces the saved main list, so removing
+     * every AI tag there ungreys the sites at once (unsaved). What the editor can't show still
+     * counts: a saved per-site override (unless its box here has replacement tags) and the
+     * alternate versions' own tags. */
+    _liveAiMarkers(ticked) {
+        const A = window.Artwork, info = (this._detail || {}).ai_policy;
+        if (!A || !info) return [];
+        const host = document.getElementById('mp-detail-platforms');
+        const src = info.sources;
+        if (!src) return info.markers || [];            // older backend: saved markers only
+        const typed = {};
+        (host ? host.querySelectorAll('.art-plat-tags') : []).forEach(i => {
+            // Publishing writes a typed box only for a ticked site (_applyOverrides), so the pre-check
+            // passes `ticked`; the grey-out counts any typed box, or its site could never be ticked.
+            if ((i.value || '').trim() && (!ticked || ticked.includes(i.dataset.platform))) typed[i.dataset.platform] = i.value.split(',');
+        });
+        const hidden = [...(src.variants || [])];
+        Object.entries(src.platforms || {}).forEach(([code, hits]) => { if (!typed[code]) hidden.push(...hits); });
+        return [...new Set([...A._aiMarkersIn(info, [...this._tagsFromTextarea(), ...Object.values(typed).flat()]), ...hidden])];
     },
 
     /* Clear the local record of a post that no longer exists upstream.

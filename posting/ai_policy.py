@@ -96,6 +96,25 @@ def refusal(artwork, platform: str, extra_tags=None) -> str | None:
     return (f"AI policy: {platform} — {p['group']}. AI-related tags: {', '.join(found)}. "
             f"{p['note']} Automatic publishing is blocked; review the original work and site rules.")
 
+_CANONICAL_KEYS = frozenset({"core", "default", "auxiliary"})
+
+
+def _hits(tags) -> list[str]:
+    return sorted({t for t in _tags(tags) if normalize(t) in ALIASES}, key=str.casefold)
+
+
+def marker_sources(artwork) -> dict:
+    """Where each saved marker lives, so the Library can tell which ones the tag editor can remove:
+    ``canonical`` (the editor's list), ``platforms`` (saved per-site overrides), ``variants``."""
+    by_key = getattr(artwork, "tags_by_platform", {}) or {}
+    variants = [v.get("tags") for v in (getattr(artwork, "variants", []) or []) if isinstance(v, dict)]
+    return {"canonical": _hits([by_key.get(k) for k in _CANONICAL_KEYS]),
+            "platforms": {k: h for k, v in by_key.items()
+                          if k not in _CANONICAL_KEYS and (h := _hits(v))},
+            "variants": _hits(variants)}
+
+
 def overview(artwork) -> dict:
     return {"platforms": {code: policy(code) for code in _ROWS},
-            "markers": markers(artwork), "aliases": sorted(ALIASES), "reviewed": REVIEWED}
+            "markers": markers(artwork), "sources": marker_sources(artwork),
+            "aliases": sorted(ALIASES), "reviewed": REVIEWED}

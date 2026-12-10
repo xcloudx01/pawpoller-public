@@ -60,3 +60,11 @@ def test_registry_without_a_piece_for_the_new_post_form():
     assert info["markers"] == []
     assert info["platforms"]["fa"]["group"] == ai_policy.NO
     assert "aiart" in info["aliases"]
+
+
+def test_marker_sources_separate_what_the_editor_can_remove():
+    a = art({"core": ["aiart", "wolf"], "auxiliary": ["comfyui"], "fa": ["AI"], "bsky": ["wolf"]},
+            [{"tags": {"default": ["ai_generated"]}}])
+    src = ai_policy.marker_sources(a)
+    assert src == {"canonical": ["aiart", "comfyui"], "platforms": {"fa": ["AI"]}, "variants": ["ai_generated"]}
+    assert ai_policy.overview(a)["sources"] == src
