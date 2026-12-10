@@ -5278,7 +5278,10 @@ const App = {
                accounts can't be read, nothing is hidden. */
             const accts = accountsResp && Array.isArray(accountsResp.accounts) ? accountsResp.accounts : null;
             const live = new Set((accts || []).filter(a => a.enabled).map(a => a.platform));
-            this._dashOff = accts ? codes.filter(c => !live.has(c)) : [];
+            // Every registered platform, not just the polled ones: a post-only site (Podcast feed) has a
+            // Platform health chip too.
+            const allCodes = [...new Set([...codes, ...(window.PLATFORMS || []).map(p => p.code)])];
+            this._dashOff = accts ? allCodes.filter(c => !live.has(c)) : [];
             this._dashCtx = {
                 charts: chartSpecs,
                 topViewed, topFaved,
