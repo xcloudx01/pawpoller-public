@@ -1125,6 +1125,7 @@ def get_masterpiece(name: str):
         art = artwork_reader.load_artwork(name)
     except FileNotFoundError:
         raise HTTPException(404, detail="Masterpiece not found")
+    from posting import ai_policy
     # Every image file in the folder, hero first (2.152.0) — multi-image tweet
     # sets and preserved SFW/NSFW variants live beside the hero as image_N.*;
     # the detail view renders them as a gallery strip via /api/artwork/image.
@@ -1191,6 +1192,7 @@ def get_masterpiece(name: str):
             "platforms": art.platforms,
             "created_at": art.created_at,
             "canonical_tags": art.tags_by_platform,
+            "ai_policy": ai_policy.overview(art),
             "members": roll["members"],
             "first_posted": first_posted,
             "first_posted_source": first_posted_source,
@@ -1388,6 +1390,22 @@ def link_member_by_url(name: str, body: dict):
         return {"status": "linked", "name": name, "linked": best}
     finally:
         conn.close()
+
+
+@masterpieces_router.post("/{name}/link-check")
+async def check_masterpiece_links(name: str, body: dict | None = None):
+    """Dead-link sanity check for this piece's live posts (posting/link_check.py).
+
+    The URLs come from the piece's own records, never from the request, so this can't be used to
+    fetch arbitrary addresses. ``{"force": true}`` skips the cache. Returns
+    ``{"results": {url: {state: ok|gone|unknown, reason, checked_at}}}``; nothing is changed —
+    a ``gone`` post is only flagged, and Forget stays the user's call."""
+    from posting import link_check
+    detail = get_masterpiece(name)          # 404s for an unknown piece
+    urls = [p.get("external_url") for p in (detail.get("publications") or []) if p.get("status") == "posted"]
+    urls += [loc.get("url") for loc in (detail.get("locations") or [])]
+    force = bool((body or {}).get("force"))
+    return {"results": await link_check.check([u for u in urls if u], force=force)}
 
 
 @masterpieces_router.delete("/{name}/publication")
