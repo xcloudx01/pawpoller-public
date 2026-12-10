@@ -184,7 +184,7 @@ window.Artwork = {
             let why = row.querySelector('.artwork-plat-why-ai');
             if (refuse) {
                 if (!why) { why = document.createElement('p'); why.className = 'artwork-plat-why-ai'; row.appendChild(why); }
-                why.textContent = 'No AI site, and this post has AI tags (' + found.join(', ') + ').';
+                why.textContent = 'No AI site ― this piece has AI tags (' + found.join(', ') + ').';
             } else if (why) why.remove();
         });
     },
