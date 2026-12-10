@@ -2284,12 +2284,19 @@ const Components = {
         const offered = new Set((o.platforms || []).filter(c => !hiddenSites.has(c)));
         let byPersona = {};     // persona_id → {code: [accounts]}
         let all = {};           // code → [accounts]
+        let switchedOff = new Set();   // o.hideSwitchedOff: sites whose every account is disabled in Accounts
         let options = [];
         const index = () => {
             // FRIENDGUARD: a Never-post account is never offered, so a persona that only holds
             // someone else's account gets no chip and All accounts can't pick it either.
             const enabled = accounts.filter(a => a.enabled && !a.never_post && offered.has(a.platform));
             byPersona = {}; all = {};
+            // Accounts → enabled off on every account of a site: that site isn't offered at all (not
+            // "Other sites", which means "not connected"). Turning one back on shows it again.
+            const has = {};
+            accounts.forEach(a => { (has[a.platform] = has[a.platform] || []).push(a); });
+            switchedOff = new Set(o.hideSwitchedOff
+                ? Object.keys(has).filter(c => has[c].every(a => !a.enabled)) : []);
             for (const a of enabled) {
                 (all[a.platform] = all[a.platform] || []).push(a);
                 if (a.persona_id) {
@@ -2384,6 +2391,14 @@ const Components = {
                         if (cb) { cb.checked = false; cb.disabled = true; }
                     }
                     continue;
+                }
+                if (row) {
+                    if (switchedOff.has(code)) {
+                        row.hidden = true; row.dataset.acctOff = '1';
+                        const cb = row.querySelector('input[type=checkbox]');
+                        if (cb) cb.checked = false;
+                        continue;
+                    } else if (row.dataset.acctOff) { row.hidden = false; delete row.dataset.acctOff; }
                 }
                 const accts = persona ? (persona.map[code] || []) : (all[code] || []);
                 const missing = !accts.length;          // 057: All accounts too, not only a persona

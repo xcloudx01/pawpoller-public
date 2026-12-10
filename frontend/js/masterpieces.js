@@ -1207,7 +1207,9 @@ window.Masterpieces = {
                         <button class="btn btn-sm" data-mp-schedule-toggle type="button">&#128340; Schedule&hellip;</button>
                         <button class="btn btn-primary btn-sm" data-mp-publish type="button">Publish now</button>
                     </span></div>
-                <p class="sec-note">Sites this piece isn't on yet.</p>
+                <p class="sec-note mp-pub-note">Sites this piece isn't on yet.
+                    <label class="mp-usable-only" title="Hide sites that can't take this piece: file type or rating, AI rules, already posted, or not connected">
+                        <input type="checkbox" id="mp-usable-only"> Usable only</label></p>
                 <!-- Directly under its button: at the foot of the card it opened a screen
                      below the tap on a phone, so Schedule looked dead (SCHEDHIDDEN). -->
                 <div class="schedule-form" id="mp-schedule-form" style="display:none">
@@ -1685,6 +1687,7 @@ window.Masterpieces = {
             const platform = row.dataset.platform;
             if (!posted.has(platform)) return;
             row.style.opacity = '.5';
+            row.classList.add('is-posted');
             const cb = row.querySelector('.art-plat-check');
             if (cb) { cb.disabled = true; cb.title = 'Already on this site'; }
             // A dimmed row is a dead end when the upload no longer exists:
@@ -1701,8 +1704,20 @@ window.Masterpieces = {
             btn.onclick = () => this._forgetPublication(name, platform);
             row.appendChild(btn);
         });
-        await window.Artwork._populateAccountSelectors();
+        await window.Artwork._populateAccountSelectors({ hideSwitchedOff: true });
         this._applyAiGating();
+        // "Usable only": remembered across pieces; CSS hides the faded rows and the Other sites group.
+        const only = document.getElementById('mp-usable-only');
+        if (only) {
+            let on = false;
+            try { on = localStorage.getItem('pp-mp-usable-only') === '1'; } catch (e) { /* ignore */ }
+            only.checked = on;
+            host.classList.toggle('usable-only', on);
+            only.addEventListener('change', () => {
+                host.classList.toggle('usable-only', only.checked);
+                try { localStorage.setItem('pp-mp-usable-only', only.checked ? '1' : '0'); } catch (e) { /* ignore */ }
+            });
+        }
         this._loadScheduled(name);
     },
 

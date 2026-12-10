@@ -95,6 +95,8 @@
 .artwork-plat-adv .field textarea { min-height: 3.5rem; }
 
 /* Platform rows */
+/* display:flex below beats the UA [hidden] rule: a hidden row (switched-off site) must stay hidden. */
+.artwork-plat-row[hidden] { display: none; }
 .artwork-plat-row {
     display: flex;
     align-items: center;

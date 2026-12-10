@@ -384,7 +384,7 @@ window.Artwork = {
         });
     },
 
-    async _populateAccountSelectors() {
+    async _populateAccountSelectors(opts = {}) {
         // 4.2.0: persona-first. Components.personaPicker renders the chips into
         // the host _renderPlatformRows put above the rows and fills each
         // .art-acct-slot with the resolved account (label, dropdown where the
@@ -398,6 +398,7 @@ window.Artwork = {
             row: code => scope.querySelector(`.artwork-plat-row[data-platform="${code}"]`),
             selectClass: 'art-acct-select',
             storageKey: 'pp-persona-artwork',
+            hideSwitchedOff: !!opts.hideSwitchedOff,
         });
     },
 
