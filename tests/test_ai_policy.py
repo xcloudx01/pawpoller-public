@@ -40,3 +40,15 @@ def test_all_work_posters_classified():
 def test_policy_status_is_not_permission():
     assert not ai_policy.policy("fbr")["automatic"]
     assert ai_policy.policy("fbr")["evidence"] == "unverified"
+
+
+def test_corrected_classifications():
+    # e621 bans generated gallery uploads; Weasyl bars mainly-generated submissions.
+    assert ai_policy.policy("e621")["group"] == ai_policy.NO
+    assert ai_policy.policy("ws")["group"] == ai_policy.CONDITIONAL
+    assert "mainly" in ai_policy.policy("ws")["note"]
+
+
+@pytest.mark.parametrize("tag", ["NovelAI", "niji_journey", "SDXL", "txt2img", "ai-artwork"])
+def test_tool_name_markers(tag):
+    assert ai_policy.markers(art({"core": [tag]})) == [tag]

@@ -21,9 +21,9 @@ _ROWS = {
     "sqw": (NO, "AI-generated works are not welcomed in the archive.", "https://blog.squidge.org/squidge-org-policies/the-terms-of-service-for-squidge-org", "official"),
     "sf": (NO, "Generated images, animation, writing and music reportedly prohibited; limited tool exceptions. Confirm current wording.", "https://en.wikifur.com/wiki/AI", "secondary"),
     "ik": (NO, "Rule 8 reportedly prohibits AI-generated content; official page could not be read.", "https://itaku.ee/help/rules", "secondary"),
-    "e621": (CONDITIONAL, "Generated artwork reportedly prohibited; narrow exceptions for backgrounds/reference/audio are not automatic permission. Verify the upload rules.", "https://en.wikifur.com/wiki/AI", "secondary"),
+    "e621": (NO, "AI-generated artwork is prohibited as a gallery upload; reported narrow exceptions (e.g. minor AI-assisted backgrounds/references, audio) are not permission for generated art.", "https://en.wikifur.com/wiki/AI", "secondary"),
     "ib": (CONDITIONAL, "Freely reusable tools and models; required AI/tool/model tags and prompts, seeds, LoRAs and model details; restrictions on artist imitation, monetization and repeated prompts; assisted work may require original inputs.", "https://wiki.inkbunny.net/wiki/ACP", "official"),
-    "ws": (CONDITIONAL, "Meaningful generated material must be disclosed in the same post; check all additional generated-content conditions.", "https://www.weasyl.com/policy/community", "official excerpt"),
+    "ws": (CONDITIONAL, "Submissions must not consist mainly of generated content (so fully generated art is effectively barred); any generated material used must be clearly disclosed in the same post.", "https://www.weasyl.com/policy/community", "official"),
     "da": (CONDITIONAL, "Apply the native Created using AI tools label when required, including materially AI-generated works offered for sale.", "https://www.deviantartsupport.com/kb/en/article/what-are-the-different-label-options-when-submitting-a-deviation", "official"),
     "pix": (CONDITIONAL, "Set the native AI-generated option for work created wholly or mostly by AI.", "https://www.pixiv.help/hc/en-us/articles/11866194231577-What-is-the-AI-generated-option-in-my-work-settings", "official"),
     "ig": (CONDITIONAL, "Meta labels AI content; realistic synthetic video/audio requires disclosure. Check native disclosure and ordinary media rules.", "https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/", "official"),
@@ -55,6 +55,8 @@ ALIASES = frozenset({
     "madeusingai", "madewithai", "generativeai", "aiimage", "aiimages",
     "aiillustration", "aianimation", "aivideo", "aislop", "stablediffusion",
     "midjourney", "dalle", "comfyui", "texttoimage", "img2img",
+    "aiartwork", "aiassistedartwork", "aigeneratedimage", "novelai", "nijijourney",
+    "sdxl", "automatic1111", "ponydiffusion", "txt2img",
 })
 
 def normalize(tag: str) -> str:
