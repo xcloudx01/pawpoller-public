@@ -1078,6 +1078,8 @@ const App = {
     /* route() — Main SPA router. Parses hash, toggles sidebar, dispatches to renderer. */
     route() {
         this._stopAutoRefresh();
+        const wasOverview = !!this._onOverview;   // Overview "Show disabled" lasts one visit
+        this._onOverview = false;
         // Every route change bumps this; a slow async render compares it before
         // painting (see _routeToken / _stale). RESIZERACE, 4.40.1.
         this._routeGen = (this._routeGen || 0) + 1;
@@ -1267,6 +1269,8 @@ const App = {
             // Spec 053: Start is everyone's home unless Settings says Overview.
             window.Start.render(parts[0] === 'start' ? parts[1] : null);
         } else if (hash === '/' || hash === '' || parts[0] === 'overview') {
+            if (!wasOverview) this._dashShowOff = false;
+            this._onOverview = true;
             this.renderOverview();
         } else if (parts[0] === 'platforms') {
             this.renderPlatformsHub();
@@ -5113,12 +5117,13 @@ const App = {
             // /api/activity/recent doesn't block the rest of the page render.
             // Failures fall back to empty. getPersonas already returns each
             // persona with pooled stats.combined, so no per-persona round-trips.
-            const [systemActivity, personasResp, queueResp, progressResp] = await Promise.all([
+            const [systemActivity, personasResp, queueResp, progressResp, accountsResp] = await Promise.all([
                 API.getRecentActivity(20).catch(() => ({ events: [] })),
                 API.getPersonas().catch(() => ({ personas: [] })),
                 // Feeds the opt-in "Pending queue" widget; additive, never blocks.
                 API.getPostingQueue().catch(() => ({ queue: [] })),
                 window.Progress ? Progress.load().catch(() => null) : null,   // the Progress card (spec 052)
+                API.getAccounts().catch(() => null),        // which platforms have an enabled account
             ]);
 
             /* code -> payload. Every widget reads these through
@@ -5268,6 +5273,12 @@ const App = {
                depend on which widget is asking. The unfiltered source data
                (platRollup, charts, topViewed/topFaved, recentActivity) is
                cached instead, unsliced. */
+            /* Platforms with no enabled account (switched off in Accounts, or never connected)
+               are left out of the Overview unless "Show disabled" is on (_dashScoped). If the
+               accounts can't be read, nothing is hidden. */
+            const accts = accountsResp && Array.isArray(accountsResp.accounts) ? accountsResp.accounts : null;
+            const live = new Set((accts || []).filter(a => a.enabled).map(a => a.platform));
+            this._dashOff = accts ? codes.filter(c => !live.has(c)) : [];
             this._dashCtx = {
                 charts: chartSpecs,
                 topViewed, topFaved,
@@ -5385,9 +5396,11 @@ const App = {
      * never mistaken for a bad poll. Empty when nothing is excluded. */
     _filterNote(ctx, exclude) {
         if (!exclude || !exclude.length) return '';
-        const total = (ctx.platRollup || []).length;
+        // Count what's actually shown: the Overview may already leave out disabled platforms.
+        const rows = ctx.platRollup || [];
+        const shown = rows.filter(p => window.isPlatformVisible(p.code, exclude)).length;
         return `<span class="wfilter-note" title="This widget is filtered — edit it under ⚙ Customize">`
-            + `${total - exclude.length} of ${total} platforms</span>`;
+            + `${shown} of ${rows.length} platforms</span>`;
     },
 
     /* Per-platform mini stat card. Labels follow the platform's own vocabulary
@@ -7442,8 +7455,26 @@ const App = {
     /* _renderDashboard() — (re)build the Home widget grid from this._dashCtx +
      * this._dashboardLayout. Called on initial load and on every customise
      * edit (cheap; no re-fetch). */
-    _renderDashboard() {
+    /* The Overview's data without platforms that have no enabled account, unless the
+     * temporary "Show disabled" is on. Filtering here (not at fetch) keeps the toggle instant. */
+    _dashScoped() {
         const ctx = this._dashCtx;
+        const off = new Set(this._dashShowOff ? [] : (this._dashOff || []));
+        if (!ctx || !off.size) return ctx;
+        const keep = code => !off.has(code);
+        return {
+            ...ctx,
+            charts: (ctx.charts || []).filter(c => keep(c.code)),
+            topViewed: (ctx.topViewed || []).filter(i => keep(i._platform)),
+            topFaved: (ctx.topFaved || []).filter(i => keep(i._platform)),
+            recentActivity: (ctx.recentActivity || []).filter(a => keep(a._platform)),
+            trending: (ctx.trending || []).filter(t => keep(t.platform)),
+            platRollup: (ctx.platRollup || []).filter(r => keep(r.code)),
+        };
+    },
+
+    _renderDashboard() {
+        const ctx = this._dashScoped();
         if (!ctx) return;
         const edit = this._dashEdit;
         const layout = this._dashboardLayout || this._dashDefaultLayout();
@@ -7452,6 +7483,12 @@ const App = {
 
         const tools = `<div class="dash-tools">${Components.dateRangeBar(this._dateRange)}`
             + `<button class="btn btn-secondary" id="dash-overnight" title="What happened while you were away">Overnight</button>`
+            + ((this._dashOff || []).length
+                ? `<button class="btn ${this._dashShowOff ? 'btn-primary' : 'btn-secondary'}" id="dash-show-off" title="${this._dashShowOff
+                    ? 'Hide platforms with no enabled account again'
+                    : 'Platforms with no enabled account are hidden. Show them until you leave the Overview: ' + Utils.escapeHtml(this._dashOff.map(c => (window.platformByCode && (window.platformByCode(c) || {}).label) || c).join(', '))}">${this._dashShowOff
+                    ? 'Hide disabled' : `Show disabled (${this._dashOff.length})`}</button>`
+                : '')
             + `<button class="btn ${edit ? 'btn-primary' : 'btn-secondary'}" id="dash-customize">${edit ? '✓ Done' : '⚙ Customize'}</button></div>`;
         const hint = edit ? '<div class="dash-edit-hint">Drag to reorder · ⤢ resize · \u{1F43E} platforms · × remove · or add a widget below.</div>' : '';
 
@@ -7493,6 +7530,10 @@ const App = {
         }));
 
         document.getElementById('dash-overnight')?.addEventListener('click', () => window.Overnight && Overnight.manual());
+        document.getElementById('dash-show-off')?.addEventListener('click', () => {
+            this._dashShowOff = !this._dashShowOff;
+            this._renderDashboard();
+        });
         document.getElementById('dash-customize')?.addEventListener('click', () => {
             this._dashEdit = !this._dashEdit;
             this._renderDashboard();
