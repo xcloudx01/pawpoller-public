@@ -35,6 +35,8 @@ _PERMANENT_ERROR_MARKERS = (
     "refresh token is no longer valid",  # DA, worded for humans
     "refresh_token is invalid",          # DA, as the API words it
     "invalid_grant",                     # the OAuth family's spelling of it
+    "doesn't recognise this app",        # DA: the app (client id) is gone — needs new keys
+    "rejected this app's client secret", # DA: the saved secret is wrong
     "not logged in",                     # FA session cookies expired
     "expired or invalid",                # FA/SF session checks
     "token expired or invalid",

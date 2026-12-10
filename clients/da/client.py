@@ -43,6 +43,39 @@ logger = logging.getLogger(__name__)
 _BASE = "https://www.deviantart.com"
 _API = "https://www.deviantart.com/api/v1/oauth2"  # official OAuth2 API base
 _TOKEN_URL = "https://www.deviantart.com/oauth2/token"  # NOT under /api/v1 — that 404s
+_AUTHORIZE_URL = "https://www.deviantart.com/oauth2/authorize"
+
+# Plain-English causes for DA's opaque OAuth failures, settled by asking the authorize page
+# (which names an unknown client outright) rather than guessing from the token response:
+# the token endpoint answers an unknown app with a bare 500, the same as a real outage.
+_APP_UNKNOWN = ("DeviantArt doesn't recognise this app (client ID {cid}): it may have been deleted or "
+                "reset. Check it at deviantart.com/developers, then use Disconnect in Accounts to enter "
+                "its current client ID and secret.")
+_SECRET_WRONG = ("DeviantArt rejected this app's client secret (client ID {cid}): the secret saved in "
+                 "PawPoller doesn't match. Copy it again from deviantart.com/developers, then use "
+                 "Disconnect in Accounts to enter it.")
+
+
+async def explain_client_failure(http, client_id: str, status: int, body: str) -> str | None:
+    """A readable cause for a token request DA refused, or None when it isn't the app's credentials.
+
+    ``invalid_client`` means the id or the secret is wrong; a 500 ``server_error`` is either an
+    unknown id or an outage. One request to the authorize page tells them apart: for an id DA
+    doesn't know it redirects to ``redirect_error?...Invalid client_id``."""
+    if not ("invalid_client" in body or (status >= 500 and "server_error" in body)):
+        return None
+    try:
+        r = await http.get(_AUTHORIZE_URL, params={"response_type": "code", "client_id": client_id,
+                                                  "redirect_uri": "http://127.0.0.1/", "scope": "browse"},
+                           follow_redirects=False, timeout=10.0)
+        unknown = "invalid+client_id" in r.headers.get("location", "").lower()
+    except Exception:  # noqa: BLE001 — can't tell; keep the original error
+        return None
+    if unknown:
+        return _APP_UNKNOWN.format(cid=client_id or "(none)")
+    if "invalid_client" in body:
+        return _SECRET_WRONG.format(cid=client_id or "(none)")
+    return None   # a known app and a 500: DeviantArt's own trouble
 _META_BATCH = 10  # deviation/metadata caps at 10 deviations/call when ext_stats=true
 
 _HEADERS = {
@@ -329,6 +362,10 @@ class DAClient:
             timeout=15.0,
         )
         if resp.status_code != 200:
+            why = await explain_client_failure(self._http, str(self.client_id or ""), resp.status_code, resp.text)
+            if why:   # the raw answer goes to the log; the person gets the cause and the fix
+                logger.warning("DA: client-credentials token failed — %s: %s", resp.status_code, resp.text[:200])
+                raise RuntimeError(f"DA: {why}")
             raise RuntimeError(
                 f"DA: client-credentials token failed — {resp.status_code}: {resp.text[:200]}"
             )
@@ -1301,6 +1338,10 @@ class DAClient:
                     "this account (Accounts -> this account's Authorise posting button). "
                     f"DeviantArt said: {body}"
                 )
+            why = await explain_client_failure(self._http, str(client_id or ""), resp.status_code, body)
+            if why:
+                logger.warning("DA: Token refresh failed — %s: %s", resp.status_code, body)
+                raise RuntimeError(f"DA: {why}")
             raise RuntimeError(f"DA: Token refresh failed — {resp.status_code}: {body}")
 
         data = resp.json()
