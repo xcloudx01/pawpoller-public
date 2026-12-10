@@ -7045,7 +7045,9 @@ const App = {
             : ['ib', 'fa', 'ws', 'sf', 'sqw', 'ao3', 'da', 'wp', 'ik', 'bsky', 'tw', 'mast', 'tum', 'pix', 'thr', 'ig'];
         const label = c => (PH && PH.LABELS && PH.LABELS[c]) || c;
         const emoji = c => { const p = (window.PLATFORMS || []).find(x => x.code === c); return p && p.emoji ? p.emoji : ''; };
-        const chips = codes.map(c => {
+        // Same rule as the rest of the Overview: no enabled account, no chip, unless "Show disabled" is on.
+        const off = new Set(this._dashShowOff ? [] : (this._dashOff || []));
+        const chips = codes.filter(c => !off.has(c)).map(c => {
             const st = PH ? PH.classify(c) : 'unknown';
             return `<span class="hs-chip" data-hs="${c}" title="${Utils.escapeHtml(label(c))}">`
                 + `<span class="hs-dot pp-health-${st}"></span>`
