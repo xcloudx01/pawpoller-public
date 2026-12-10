@@ -49,11 +49,11 @@ _AUTHORIZE_URL = "https://www.deviantart.com/oauth2/authorize"
 # (which names an unknown client outright) rather than guessing from the token response:
 # the token endpoint answers an unknown app with a bare 500, the same as a real outage.
 _APP_UNKNOWN = ("DeviantArt doesn't recognise this app (client ID {cid}): it may have been deleted or "
-                "reset. Check it at deviantart.com/developers, then use Disconnect in Accounts to enter "
-                "its current client ID and secret.")
+                "reset. Check it at deviantart.com/developers, then in Settings → Platforms → DeviantArt "
+                "press Disconnect and enter its current client ID and secret.")
 _SECRET_WRONG = ("DeviantArt rejected this app's client secret (client ID {cid}): the secret saved in "
-                 "PawPoller doesn't match. Copy it again from deviantart.com/developers, then use "
-                 "Disconnect in Accounts to enter it.")
+                 "PawPoller doesn't match. Copy it again from deviantart.com/developers, then in "
+                 "Settings → Platforms → DeviantArt press Disconnect and enter it.")
 
 
 async def explain_client_failure(http, client_id: str, status: int, body: str) -> str | None:

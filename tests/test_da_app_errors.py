@@ -27,7 +27,7 @@ def run(location, status, body):
 
 def test_unknown_app_from_a_500():
     msg = run(UNKNOWN, 500, '{"error":"server_error"}')
-    assert "doesn't recognise this app (client ID 86332)" in msg and "Disconnect" in msg
+    assert "doesn't recognise this app (client ID 86332)" in msg and "Settings → Platforms → DeviantArt" in msg and "Disconnect" in msg
 
 
 def test_unknown_app_from_invalid_client():
