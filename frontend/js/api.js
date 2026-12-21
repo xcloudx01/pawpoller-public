@@ -487,6 +487,9 @@ const API = {
        publications row AND the stats member — both dim the platform on the
        detail page, so clearing one is not a fix. `keepMember` drops only the
        publication, for a post that still exists under the wrong account. */
+    checkMasterpieceLinks(name, { force = false } = {}) {
+        return this.post(`/api/masterpieces/${encodeURIComponent(name)}/link-check`, { force });
+    },
     forgetMasterpiecePublication(name, platform, { keepMember = false } = {}) {
         const q = new URLSearchParams({
             platform, confirm_platform: platform,

@@ -183,7 +183,10 @@ def _site_check(art, platform: str, account_id, persona_id, renders=(AUTO,)):
             entry["reason"] = f"could not prepare it ({type(e).__name__}: {e})"
             out.append(entry)
             continue
-        refusal = poster.refusal(package) if hasattr(poster, "refusal") else None
+        from posting import ai_policy
+        refusal = ai_policy.refusal(art, platform, package.tags)
+        if not refusal:
+            refusal = poster.refusal(package) if hasattr(poster, "refusal") else None
         errors = [refusal] if refusal else poster.validate(package)
         entry["reason"] = "; ".join(errors) if errors else None
         out.append(entry)

@@ -1131,7 +1131,8 @@ window.Masterpieces = {
         return `
             <section class="card" aria-labelledby="mp-sec-tags">
                 <div class="sec-title"><h2 id="mp-sec-tags">Tags</h2>
-                    <span><button class="btn btn-sm btn-browse" data-mp-tagbrowse type="button" title="Pick from the tag library">🏷️ Browse library</button>
+                    <span>${window.Artwork && Artwork._aiRulesButton ? Artwork._aiRulesButton('#mp-detail-platforms') : ''}
+                    <button class="btn btn-sm btn-browse" data-mp-tagbrowse type="button" title="Pick from the tag library">🏷️ Browse library</button>
                     <button class="btn btn-sm btn-browse" data-tag-group="mp-e-tags" type="button">➕ Tag group</button></span></div>
                 <p class="sec-note">Tag it fully — each site takes what it can. Drag to reorder: a site that caps tags keeps the first ones.</p>
                 <div class="tagblock">
@@ -1173,6 +1174,23 @@ window.Masterpieces = {
                         ${note}`;
     },
 
+    _aiPolicyProblem(platforms, overrides) {
+        const info = (this._detail || {}).ai_policy;
+        if (!info) return ''; // execution gate still applies
+        const normalize = t => String(t).trim().toLowerCase().replace(/[\s_#-]+/g, '');
+        const aliases = new Set(info.aliases);
+        const found = [...new Set([...this._liveAiMarkers(platforms),
+            ...Object.values(overrides || {}).flat().filter(t => aliases.has(normalize(t)))])];
+        const blocked = platforms.filter(c => !info.platforms[c]?.automatic);
+        if (!blocked.length) return '';
+        const names = blocked.map(c => ((window.PLATFORMS || []).find(p => p.code === c) || {}).label || c);
+        if (found.length) return 'AI policy: detected ' + found.join(', ') + '. Untick ' + names.join(', ')
+            + ' before publishing or scheduling; review their AI policies above.';
+        // Removed in the editor but not saved: the post would still go out with the saved tags.
+        const saved = (info.sources ? info.sources.canonical : info.markers) || [];
+        return saved.length ? 'Save the tag changes first: the saved tags still include ' + saved.join(', ') + '.' : '';
+    },
+
     _publishHtml(m) {
         if (m.status === 'junk') {
             // Read-only for a junked piece (§11): every other card stays.
@@ -1189,7 +1207,9 @@ window.Masterpieces = {
                         <button class="btn btn-sm" data-mp-schedule-toggle type="button">&#128340; Schedule&hellip;</button>
                         <button class="btn btn-primary btn-sm" data-mp-publish type="button">Publish now</button>
                     </span></div>
-                <p class="sec-note">Sites this piece isn't on yet.</p>
+                <p class="sec-note mp-pub-note">Sites this piece isn't on yet.
+                    <label class="mp-usable-only" title="Hide sites that can't take this piece: file type or rating, AI rules, already posted, or not connected">
+                        <input type="checkbox" id="mp-usable-only"> Usable only</label></p>
                 <!-- Directly under its button: at the foot of the card it opened a screen
                      below the tap on a phone, so Schedule looked dead (SCHEDHIDDEN). -->
                 <div class="schedule-form" id="mp-schedule-form" style="display:none">
@@ -1538,6 +1558,7 @@ window.Masterpieces = {
                <input type="text" class="tagchip-input" id="mp-tag-add" placeholder="tag, another tag" hidden aria-label="Add tags"></li>`;
         const n = document.getElementById('mp-tagcount'); if (n) n.textContent = String(tags.length);
         const c = document.getElementById('mp-corecount'); if (c) c.textContent = d ? String(d.core_count || 0) : '–';
+        this._applyAiGating();
         // Drag (or Alt+←/→) to reorder: sites that cap tags keep the first ones (C2 phase 3).
         if (window.BoardPolish) BoardPolish.chipSort(host, 'data-mp-chip-x', () => this._tagsFromTextarea(), list => this._setTags(list));
     },
@@ -1662,12 +1683,47 @@ window.Masterpieces = {
             ...(m.publications || []).filter(p => p.status === 'posted').map(p => p.platform),
             ...(m.locations || []).map(l => l.platform),
         ].filter(Boolean));
+        // Where each posted site's live post is: published URLs first, then linked uploads.
+        const liveUrls = {};
+        [...(m.publications || []).filter(p => p.status === 'posted').map(p => [p.platform, p.external_url]),
+         ...(m.locations || []).map(l => [l.platform, l.url])].forEach(([code, url]) => {
+            const safe = url && Utils.safeUrl(url);
+            if (!code || !safe) return;
+            const list = liveUrls[code] = liveUrls[code] || [];
+            if (!list.some(x => x.raw === url)) list.push({ raw: url, safe });
+        });
         host.querySelectorAll('.artwork-plat-row').forEach(row => {
             const platform = row.dataset.platform;
             if (!posted.has(platform)) return;
-            row.style.opacity = '.5';
+            // Done, not unavailable: a check in place of the box and a link to the live post.
+            row.classList.add('is-posted');
             const cb = row.querySelector('.art-plat-check');
-            if (cb) { cb.disabled = true; cb.title = 'Already on this site'; }
+            if (cb) { cb.checked = false; cb.disabled = true; cb.title = 'Already on this site'; }
+            const toggle = row.querySelector('.artwork-plat-toggle');
+            if (toggle && !toggle.querySelector('.posted-mark')) {
+                const mark = document.createElement('span');
+                mark.className = 'posted-mark';
+                mark.title = 'Already posted here';
+                mark.setAttribute('aria-label', 'Posted');
+                mark.textContent = '✓';
+                toggle.prepend(mark);
+            }
+            const urls = liveUrls[platform] || [];
+            if (urls.length && !row.querySelector('.posted-links')) {
+                const links = document.createElement('span');
+                links.className = 'posted-links';
+                urls.slice(0, 3).forEach((u, i) => {
+                    const a = document.createElement('a');
+                    a.className = 'posted-open';
+                    a.href = u.safe; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                    a.dataset.rawUrl = u.raw;           // the stored URL: what the link check reports on
+                    a.title = 'Open the live post in your browser';
+                    a.textContent = i ? `${i + 1} ↗` : 'View post ↗';
+                    links.appendChild(a);
+                });
+                const slot = row.querySelector('.art-acct-slot');
+                if (slot) slot.after(links); else row.appendChild(links);
+            }
             // A dimmed row is a dead end when the upload no longer exists:
             // PawPoller cannot see a deletion made on the site, so a post you
             // removed upstream (wrong account, wrong file) keeps this platform
@@ -1682,8 +1738,98 @@ window.Masterpieces = {
             btn.onclick = () => this._forgetPublication(name, platform);
             row.appendChild(btn);
         });
-        await window.Artwork._populateAccountSelectors();
+        await window.Artwork._populateAccountSelectors({ hideSwitchedOff: true });
+        this._applyAiGating();
+        this._checkLiveLinks(name);         // background: flags posts deleted on the site
+        // "Usable only": remembered across pieces; CSS hides the faded rows and the Other sites group.
+        const only = document.getElementById('mp-usable-only');
+        if (only) {
+            let on = false;
+            try { on = localStorage.getItem('pp-mp-usable-only') === '1'; } catch (e) { /* ignore */ }
+            only.checked = on;
+            host.classList.toggle('usable-only', on);
+            only.addEventListener('change', () => {
+                host.classList.toggle('usable-only', only.checked);
+                try { localStorage.setItem('pp-mp-usable-only', only.checked ? '1' : '0'); } catch (e) { /* ignore */ }
+            });
+        }
         this._loadScheduled(name);
+    },
+
+    /* Dead-link sanity check (link_check.py). A post deleted on the website still looks "posted"
+     * here; ask the sites, and flag only clear "not found" answers. Never forgets anything:
+     * the row says so and Forget is the user's call. Unknown (bot checks, timeouts) changes nothing. */
+    async _checkLiveLinks(name, { force = false } = {}) {
+        const host = document.getElementById('mp-detail-platforms');
+        if (!host || !host.querySelector('.posted-open')) return;
+        let res;
+        try { res = ((await API.checkMasterpieceLinks(name, { force })) || {}).results || {}; } catch (e) { return; }
+        if (this._current !== name) return;      // navigated away meanwhile
+        host.querySelectorAll('.artwork-plat-row.is-posted').forEach(row => {
+            const links = [...row.querySelectorAll('.posted-open')];
+            if (!links.length) return;
+            let gone = 0;
+            links.forEach((a, i) => {
+                const r = res[a.dataset.rawUrl];
+                const dead = !!(r && r.state === 'gone');
+                a.classList.toggle('is-gone', dead);
+                a.textContent = dead ? (i ? `${i + 1} not found ↗` : 'Not found ↗') : (i ? `${i + 1} ↗` : 'View post ↗');
+                a.title = dead ? `Looks deleted: ${r.reason}. Open it to confirm.` : 'Open the live post in your browser';
+                if (dead) gone++;
+            });
+            const all = gone === links.length;
+            row.classList.toggle('is-gone', all);
+            const mark = row.querySelector('.posted-mark');
+            if (mark) {
+                mark.textContent = all ? '!' : '✓';
+                mark.title = all ? 'This post looks deleted on the site' : 'Already posted here';
+                mark.setAttribute('aria-label', all ? 'Post not found' : 'Posted');
+            }
+            let why = row.querySelector('.posted-why');
+            if (gone) {
+                if (!why) {
+                    why = document.createElement('p'); why.className = 'posted-why';
+                    why.innerHTML = '<span></span> <button type="button" class="btn-link posted-recheck">Check again</button>';
+                    why.querySelector('.posted-recheck').onclick = () => {
+                        why.querySelector('span').textContent = 'Checking…';
+                        this._checkLiveLinks(name, { force: true });
+                    };
+                    row.appendChild(why);
+                }
+                why.querySelector('span').textContent = all
+                    ? 'Not found on the site: deleted there? Use Forget to post it again.'
+                    : `${gone} of ${links.length} posts here weren't found on the site.`;
+            } else if (why) why.remove();
+        });
+    },
+
+    /* Grey out "No AI" sites while the piece carries an AI tag: saved tags (all sites + renders),
+     * the unsaved tag editor, and the per-site override boxes. */
+    _applyAiGating() {
+        const A = window.Artwork, info = (this._detail || {}).ai_policy;
+        if (!A || !A._applyAiGating || !info || !document.getElementById('mp-detail-platforms')) return;
+        A._applyAiGating('#mp-detail-platforms', info, this._liveAiMarkers());
+    },
+
+    /* The AI tags as the page stands NOW: the tag editor replaces the saved main list, so removing
+     * every AI tag there ungreys the sites at once (unsaved). What the editor can't show still
+     * counts: a saved per-site override (unless its box here has replacement tags) and the
+     * alternate versions' own tags. */
+    _liveAiMarkers(ticked) {
+        const A = window.Artwork, info = (this._detail || {}).ai_policy;
+        if (!A || !info) return [];
+        const host = document.getElementById('mp-detail-platforms');
+        const src = info.sources;
+        if (!src) return info.markers || [];            // older backend: saved markers only
+        const typed = {};
+        (host ? host.querySelectorAll('.art-plat-tags') : []).forEach(i => {
+            // Publishing writes a typed box only for a ticked site (_applyOverrides), so the pre-check
+            // passes `ticked`; the grey-out counts any typed box, or its site could never be ticked.
+            if ((i.value || '').trim() && (!ticked || ticked.includes(i.dataset.platform))) typed[i.dataset.platform] = i.value.split(',');
+        });
+        const hidden = [...(src.variants || [])];
+        Object.entries(src.platforms || {}).forEach(([code, hits]) => { if (!typed[code]) hidden.push(...hits); });
+        return [...new Set([...A._aiMarkersIn(info, [...this._tagsFromTextarea(), ...Object.values(typed).flat()]), ...hidden])];
     },
 
     /* Clear the local record of a post that no longer exists upstream.
@@ -1832,6 +1978,8 @@ window.Masterpieces = {
         const msg = document.getElementById('mp-pub-msg');
         const { platforms, accountIds, overrides } = this._publishSelection();
         if (!platforms.length) { if (msg) msg.textContent = 'Tick at least one site.'; return; }
+        const aiProblem = this._aiPolicyProblem(platforms, overrides);
+        if (aiProblem) { if (msg) msg.textContent = aiProblem; return; }
         // Before _applyOverrides: that WRITES tag overrides into the record,
         // and a cancel after it would have silently changed the piece.
         const title = ((this._detail || {}).title) || name.replace(/_/g, ' ');
@@ -1908,6 +2056,8 @@ window.Masterpieces = {
         if (when.getTime() < Date.now()) { if (msg) msg.textContent = 'Pick a time in the future.'; return; }
         const { platforms, accountIds, overrides } = this._publishSelection();
         if (!platforms.length) { if (msg) msg.textContent = 'Tick at least one site.'; return; }
+        const aiProblem = this._aiPolicyProblem(platforms, overrides);
+        if (aiProblem) { if (msg) msg.textContent = aiProblem; return; }
 
         // datetime-local is LOCAL; toISOString() hands the backend a UTC instant,
         // so 8pm AEST fires at 8pm AEST.

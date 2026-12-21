@@ -88,6 +88,13 @@ def _validate_image_name(filename: str) -> None:
 
 # ── Listing + detail ──────────────────────────────────────────
 
+@artwork_router.get("/ai-policy")
+def artwork_ai_policy():
+    """The AI publishing policy registry, for greying out sites before a piece exists."""
+    from posting import ai_policy
+    return ai_policy.overview(None)
+
+
 @artwork_router.get("/images")
 def list_artworks():
     """List all artworks in the archive (card grid source)."""
@@ -854,6 +861,10 @@ async def schedule_artwork(body: dict):
         artwork = artwork_reader.load_artwork(name)
     except Exception as e:
         raise HTTPException(404, detail=f"Artwork not found: {e}")
+    from posting import ai_policy
+    ai_error = ai_policy.refusal(artwork, platform)
+    if ai_error:
+        raise HTTPException(400, detail=ai_error)
     variant_key = _scheduled_version(artwork, body.get("variant_key"))
 
     scheduled_str = _to_utc_sql(scheduled_at)

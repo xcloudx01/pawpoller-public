@@ -18,6 +18,7 @@ window.PlatformsHub = (function () {
         return null;
     };
     let data = null, byCode = {}, sort = 'audience', view = 'tiles', listSort = null;
+    let groupOf = {}, shown = new Set(['enabled']);   // platforms.js groups; the Show toggles (one visit)
 
     const plat = (code) => (window.platformByCode && window.platformByCode(code)) || { code, label: code, emoji: '', color: '#888' };
     const num = (n) => (n == null ? '—' : Utils.formatCompact(n));
@@ -179,14 +180,23 @@ window.PlatformsHub = (function () {
     }
 
     function paint(app) {
-        const all = data.platforms || [];
+        // Show: Enabled / Posted before / Unused. A platform in a group that's off is left out
+        // everywhere on the page (tiles, list, Not set up chips, alerts).
+        const offSet = new Set(Object.keys(groupOf).filter(c => !shown.has(groupOf[c])));
+        const all = (data.platforms || []).filter(p => !offSet.has(p.code));
         const shownCodes = new Set((window.visiblePlatforms ? window.visiblePlatforms() : window.PLATFORMS || []).map(p => p.code));
         const known = all.filter(p => window.platformByCode && window.platformByCode(p.code));   // registry sites only
         const visible = known.filter(p => shownCodes.has(p.code));
         const mine = visible.filter(p => p.configured);
         const unset = window.sortByPlatformName(visible.filter(p => !p.configured), p => p.code);
         const hidden = known.filter(p => !shownCodes.has(p.code));
-        const attention = (data.attention || []).filter(a => shownCodes.has(a.code));
+        const attention = (data.attention || []).filter(a => shownCodes.has(a.code) && !offSet.has(a.code));
+        // Inactive = set up but every account switched off, or not set up at all. A toggle with a fixed
+        // label: pressed (✓, highlighted) shows them for this visit.
+        const counts = {};
+        (data.platforms || []).filter(p => shownCodes.has(p.code) && window.platformByCode && window.platformByCode(p.code))
+            .forEach(p => { const g = groupOf[p.code] || 'enabled'; counts[g] = (counts[g] || 0) + 1; });
+        const offBtn = window.platformGroupToggles ? window.platformGroupToggles(counts, shown) : '';
         const s = data.summary || {};
         const bits = [`<span class="ph-dot ph-dot--ok" aria-hidden="true"></span><b>${s.working || 0}</b> working`];
         if (attention.length) bits.push(`<span class="ph-dot ph-dot--bad" aria-hidden="true"></span><b>${new Set(attention.map(a => a.code)).size}</b> need you`);
@@ -237,6 +247,7 @@ window.PlatformsHub = (function () {
                     <div class="ph-tools">
                         <div class="ph-seg" role="group" aria-label="Layout">${seg('data-view', view, [['tiles', '▦ Tiles'], ['list', '☰ List']])}</div>
                         <div class="ph-seg" role="group" aria-label="Sort">${seg('data-sort', sort, [['audience', 'Biggest audience'], ['az', 'A–Z'], ['mine', 'My order']])}</div>
+                        ${offBtn}
                         <button type="button" class="btn" data-act="poll-all">Poll all now</button>
                         <button type="button" class="btn btn-primary" data-act="choose">Choose platforms</button>
                     </div>
@@ -286,6 +297,14 @@ window.PlatformsHub = (function () {
                     const m = document.getElementById(mb.getAttribute('aria-controls'));
                     m.hidden = false; mb.setAttribute('aria-expanded', 'true');
                     m.querySelector('[role="menuitem"]')?.focus();
+                }
+                return;
+            }
+            const pg = e.target.closest('[data-pgroup]');
+            if (pg) {
+                if (window.togglePlatformGroup(shown, pg.dataset.pgroup)) {
+                    paint(app);
+                    document.querySelector(`[data-pgroup="${pg.dataset.pgroup}"]`)?.focus();
                 }
                 return;
             }
@@ -363,8 +382,11 @@ window.PlatformsHub = (function () {
     async function render(app, rt, quiet) {
         sort = ls(SORT_KEY) || 'audience';
         view = ls(VIEW_KEY) === 'list' ? 'list' : 'tiles';
-        let d;
-        try { d = await API.getPlatformsOverview(); }
+        if (!quiet) shown = new Set(['enabled']);   // the Show toggles last one visit
+        let d, accts = null;
+        try {
+            [d, accts] = await Promise.all([API.getPlatformsOverview(), API.getAccounts().catch(() => null)]);
+        }
         catch (err) {
             if (rt && app._stale(rt)) return;
             app._setContent(`<div class="page-header"><h1>Platforms</h1></div>
@@ -374,6 +396,18 @@ window.PlatformsHub = (function () {
         if (rt && app._stale(rt)) return;
         if (quiet && !document.querySelector('.ph-page')) return;   // navigated away meanwhile
         data = d;
+        // Has accounts, none enabled. Unreadable accounts → nothing hidden.
+        const list = accts && Array.isArray(accts.accounts) ? accts.accounts : [];
+        const has = {};
+        list.forEach(a => { (has[a.platform] = has[a.platform] || []).push(a); });
+        // Group per platforms.js. A site set up through Settings keys with no account rows counts as
+        // enabled; unreadable accounts → everything enabled (nothing hidden).
+        groupOf = {};
+        (d.platforms || []).forEach(p => {
+            const rows = has[p.code] || [];
+            const on = !accts || rows.some(a => a.enabled) || (p.configured && !rows.length);
+            groupOf[p.code] = on ? 'enabled' : ((p.works || 0) > 0 ? 'posted' : 'unused');
+        });
         byCode = {};
         (d.platforms || []).forEach(p => { byCode[p.code] = p; });
         paint(app);
